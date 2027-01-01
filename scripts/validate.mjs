@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Graphic, LINKS, SAMPLE, TEMPLATES } from './content.mjs';
+import { Graphic, GROUPS, LINKS, SAMPLE, TEMPLATES } from './content.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const errors = [];
@@ -19,10 +19,10 @@ for (const z of Graphic.SIZES) {
 
 /* ---------- layout: words stay inside the graphic, out of covered areas and pictures, and apart ---------- */
 const pictures = (id) => ({ logo: { w: 900, h: 300, url: 'x' }, photo: { w: 1600, h: 1200, url: 'x' } })[id];
-function problems(d, brand, id) {
-  const sc = Graphic.scene(d, brand, id, pictures);
+function problems(d, brand, id, n = 0) {
+  const sc = Graphic.scene(d, brand, id, pictures, n);
   const out = [];
-  const { safe: s, pic, colors: c } = sc;
+  const { safe: s, pic, panel, colors: c } = sc;
   const texts = sc.groups.flatMap((g) => (g.clip ? [] : g.out)).filter((x) => x.t === 'text');
   const boxes = texts.map((x) => {
     const w = Graphic.width(x.text, x.face) * x.s;
@@ -35,6 +35,11 @@ function problems(d, brand, id) {
     if (![a.x, a.y, a.w, a.h].every(Number.isFinite)) out.push(`“${a.text}” has no place`);
     if (a.x < s.x - 1 || a.y < s.y - 1 || a.x + a.w > s.x + s.w + 1 || a.y + a.h > s.y + s.h + 1)
       out.push(`“${a.text}” is in a covered area`);
+    if (
+      panel &&
+      (a.x < panel.x || a.y < panel.y || a.x + a.w > panel.x + panel.w || a.y + a.h > panel.y + panel.h)
+    )
+      out.push(`“${a.text}” is off the card`);
     if (pic && a.x < pic.x + pic.w && pic.x < a.x + a.w && a.y < pic.y + pic.h && pic.y < a.y + a.h)
       out.push(`“${a.text}” is on the picture`);
     for (const b of boxes.slice(i + 1))
@@ -48,14 +53,16 @@ function problems(d, brand, id) {
   ])
     if (Graphic.contrast(x, y) < 4.5) out.push(`${x} on ${y} is hard to read`);
   if (!sc.dropped.length && !sc.tight)
-    for (const f of Graphic.KINDS[d.kind][2])
-      if (f !== 'items' && d[f].trim() && !texts.some((x) => x.f === f)) out.push(`${f} is missing`);
+    for (const f of Graphic.KINDS[n ? 'message' : d.kind][2])
+      if (f !== 'items' && Graphic.view(d, id, n)[f].trim() && !texts.some((x) => x.f === f))
+        out.push(`${f} is missing`);
   return out;
 }
 
 const styles = [
   {},
-  { align: 'center' },
+  { align: 'center', layout: 'last' },
+  { layout: 'card', partner: 'logo', qr: 'example.org/a-long-address/for-testing' },
   { pic: { type: 'none' } },
   { pic: { type: 'photo', photo: 'photo' } },
 ];
@@ -63,6 +70,7 @@ let drawn = 0;
 need(new Set(TEMPLATES.map((t) => t.slug)).size === TEMPLATES.length, 'Template slugs must be unique');
 for (const t of TEMPLATES) {
   const d = Graphic.normalize(t.design);
+  need(Object.hasOwn(GROUPS, t.group), `${t.slug}: unknown group`);
   need(t.tip && t.summary, `${t.slug}: needs a tip and a summary`);
   need(
     (t.links ?? []).every((id) => LINKS[id]),
@@ -74,13 +82,14 @@ for (const t of TEMPLATES) {
   for (const c of Graphic.check(d, SAMPLE, pictures))
     need(c.ok || /^Replace \[/.test(c.fail), `${t.slug}: ${c.fail}`);
   for (const style of styles)
-    for (const font of style.align || style.pic ? [Graphic.FONTS[0]] : Graphic.FONTS)
+    for (const font of Object.keys(style).length ? [Graphic.FONTS[0]] : Graphic.FONTS)
       for (const logo of ['', 'logo'])
         for (const id of ids) {
           drawn++;
           const x = Graphic.normalize({ ...t.design, ...style });
-          for (const p of problems(x, { ...SAMPLE, font, logo }, id))
-            errors.push(`${t.slug} ${id} ${font} ${JSON.stringify(style)}: ${p}`);
+          for (let n = 0; n < Graphic.slides(x, Graphic.size(id)); n++)
+            for (const p of problems(x, { ...SAMPLE, font, logo }, id, n))
+              errors.push(`${t.slug} ${id} slide ${n + 1} ${font} ${JSON.stringify(style)}: ${p}`);
         }
 }
 for (const id of Object.keys(LINKS)) {
@@ -107,7 +116,8 @@ for (let k = 0; k < 1500; k++) {
     kicker: phrase(4), headline: phrase(14), body: phrase(20), figure: phrase(2), when: phrase(8), where: phrase(8),
     cta: phrase(5), source: phrase(5), items: Array.from({ length: roll(8) }, () => phrase(10)),
     mark: from(Object.keys(Graphic.MARKS)), scheme: from(Object.keys(Graphic.SCHEMES)),
-    pattern: from(Object.keys(Graphic.PATTERNS)), align: from(['left', 'center']),
+    pattern: from(Object.keys(Graphic.PATTERNS)), layout: from(Object.keys(Graphic.LAYOUTS)), partner: from(['', 'logo']), qr: from(['', 'example.org']),
+    slides: Array.from({ length: roll(4) }, () => ({ headline: phrase(10), body: phrase(25), icon: from(['', 'none', 'heart']), scheme: from(['', 'pop']) })), align: from(['left', 'center']),
     pic: { type: from(['icon', 'photo', 'pattern', 'none']), photo: 'photo', x: roll(101), y: roll(101), zoom: 100 + roll(200) },
   }); // prettier-ignore
   const brand = Graphic.normalizeBrand({
@@ -115,7 +125,8 @@ for (let k = 0; k < 1500; k++) {
     logo: from(['', 'logo']), round: !roll(2), plate: !roll(2),
   }); // prettier-ignore
   const id = from(ids);
-  for (const p of problems(d, brand, id)) errors.push(`Made-up ${k} ${d.kind} ${id}: ${p}`);
+  for (const p of problems(d, brand, id, roll(Graphic.slides(d, Graphic.size(id)))))
+    errors.push(`Made-up ${k} ${d.kind} ${id}: ${p}`);
   drawn++;
 }
 
@@ -124,6 +135,7 @@ const bad = '"><img src=x onerror=alert(1)><script>';
 const hostile = Graphic.normalize({
   kind: 'constructor', headline: bad, kicker: bad, body: bad, scheme: '__proto__', items: [bad, null, 4], sizes: [bad, 'x-post'],
   pic: { type: 'icon', icon: 'toString', x: 'NaN', zoom: 1e9 }, brand: bad,
+  slides: [null, { headline: bad, icon: 'valueOf', scheme: 'constructor' }], over: { 'x-post': { headline: bad, kind: 'x', items: [bad] }, __proto__: {} }, qr: bad, partner: bad,
 }); // prettier-ignore
 const evil = Graphic.normalizeBrand({ name: bad, main: 'red;}', font: bad, logo: bad });
 for (const id of ids)
@@ -135,6 +147,30 @@ for (const id of ids)
 assert.equal(hostile.sizes.join(), 'x-post');
 for (const x of [null, 7, [], { pic: 3, items: 'x' }])
   for (const id of ids) Graphic.svg(Graphic.scene(Graphic.normalize(x), Graphic.normalizeBrand(x), id));
+
+/* ---------- words for one size, slides and QR links ---------- */
+const d2 = Graphic.normalize({
+  headline: 'A',
+  cta: 'B',
+  slides: [{ headline: 'C' }, { headline: 'D', alt: 'E' }],
+  over: { 'x-post': { cta: '' } },
+});
+assert.equal(Graphic.view(d2, 'x-post').cta, '');
+assert.equal(Graphic.view(d2, 'x-post').headline, 'A');
+assert.equal(Graphic.altText(d2, SAMPLE, 'x-post'), 'A. From Your Health Department.');
+assert.deepEqual(
+  [1, 2].map((n) => Graphic.altText(d2, SAMPLE, '', n)),
+  ['C.', 'E'],
+);
+assert.equal(Graphic.scene(d2, SAMPLE, 'x-post').total, 3);
+assert.equal(Graphic.scene(d2, SAMPLE, 'facebook-link').total, 1);
+assert.deepEqual(['a.gov', ' http://a.gov/b ', '[a.gov]', 'two words', ''].map(Graphic.qrText), [
+  'https://a.gov',
+  'http://a.gov/b',
+  '',
+  '',
+  '',
+]);
 
 /* ---------- alt text ---------- */
 assert.equal(

@@ -3,7 +3,7 @@
 {
   const TITLE = document.title;
   const KEY = 'social-canvas-v1';
-  const { esc, KINDS, SIZES, SCHEMES, PATTERNS, MARKS, PALETTES, FONTS } = Graphic;
+  const { esc, KINDS, SIZES, SCHEMES, PATTERNS, LAYOUTS, MARKS, PALETTES, FONTS, MOST_SLIDES } = Graphic;
   const $ = (id) => document.getElementById(id);
   const uid = () => Math.random().toString(36).slice(2, 10);
   const called = (z) => `${z.platform} ${z.name[0].toLowerCase()}${z.name.slice(1)}`;
@@ -44,7 +44,10 @@
     if (!(await table('readwrite', (s) => s.put(file, id)))) notSaving();
   }
   async function loadImages() {
-    const used = new Set([...store.items.map((i) => i.d.pic.photo), ...store.brands.map((b) => b.b.logo)]);
+    const used = new Set([
+      ...store.items.flatMap((i) => [i.d.pic.photo, i.d.partner]),
+      ...store.brands.map((b) => b.b.logo),
+    ]);
     const ids = (await table('readonly', (s) => s.getAllKeys())) || [];
     for (const id of Array.isArray(ids) ? ids : [])
       if (!used.has(id)) await table('readwrite', (s) => s.delete(id));
@@ -199,7 +202,8 @@
   let d = null, // the open graphic
     b = null, // its brand
     tab = 'words',
-    show = 'all', // a size id, or all of them
+    show = 'all', // a size id, all of them, or every slide
+    slide = 0, // the slide in the preview
     covered = false,
     past = [],
     future = [],
@@ -266,16 +270,19 @@
   function paintStage() {
     $('h-edit').textContent = nameOf(d);
     const chosen = d.sizes.map(Graphic.size);
-    if (show !== 'all' && !d.sizes.includes(show)) show = 'all';
-    const options = `<option value="all">All ${chosen.length} sizes</option>${chosen.map((z) => `<option value="${z.id}">${z.platform}: ${z.name}</option>`).join('')}`;
+    if (show === 'slides' ? !d.slides.length : show !== 'all' && !d.sizes.includes(show)) show = 'all';
+    const one = show !== 'all' && show !== 'slides' ? Graphic.size(show) : null;
+    const total = one ? Graphic.slides(d, one) : 1;
+    slide = Math.min(slide, total - 1);
+    const options = `<option value="all">All ${chosen.length} sizes</option>${d.slides.length ? `<option value="slides">All ${1 + d.slides.length} slides</option>` : ''}${chosen.map((z) => `<option value="${z.id}">${z.platform}: ${z.name}</option>`).join('')}`;
     if ($('show').dataset.made !== options) {
       $('show').innerHTML = options;
       $('show').dataset.made = options;
     }
     $('show').value = show;
     const at = canvas.scrollTop;
-    const had = canvas.contains(document.activeElement) && document.activeElement.dataset.size;
-    const words = Graphic.altText(d, b);
+    const a = document.activeElement;
+    const had = canvas.contains(a) && (a.dataset.size || a.dataset.slide);
     if (!chosen.length)
       canvas.innerHTML =
         '<div class="empty"><p>No sizes are chosen.</p><button type="button" data-go="sizes">Choose sizes</button></div>';
@@ -285,28 +292,56 @@
         .map((z) => {
           const sc = Graphic.scene(d, b, z, look);
           const k = Math.min(big / Math.sqrt(z.w * z.h), (big * 2) / z.w);
-          return `<button type="button" data-size="${z.id}">${Graphic.svg(sc, { images: look, over: veil(sc), attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" aria-hidden="true"` })}<b>${called(z)}</b>${times(z.w, z.h)}<span class="vh">. Show it larger</span></button>`;
+          const more = Graphic.slides(d, z);
+          return `<button type="button" data-size="${z.id}"${more > 1 ? ' class="deck"' : ''}>${Graphic.svg(sc, { images: look, over: veil(sc), attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" aria-hidden="true"` })}<b>${called(z)}</b>${times(z.w, z.h)}${more > 1 ? `, ${more} slides` : ''}<span class="vh">. Show it larger</span></button>`;
         })
         .join('')}</div>`;
+    } else if (show === 'slides') {
+      const z = swipeSize();
+      const big = canvas.clientWidth < 560 ? 150 : 250;
+      canvas.innerHTML = `<div class="wall">${Array.from({ length: 1 + d.slides.length }, (_, n) => {
+        const k = big / Math.sqrt(z.w * z.h);
+        return `<button type="button" data-slide="${n}">${Graphic.svg(Graphic.scene(d, b, z, look, n), { images: look, attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" aria-hidden="true"` })}<b>Slide ${n + 1}</b><span class="vh">. Show it larger</span></button>`;
+      }).join('')}</div>`;
     } else {
-      const z = Graphic.size(show);
-      const sc = Graphic.scene(d, b, z, look);
+      const z = one;
+      const words = Graphic.altText(d, b, z.id, slide);
+      const sc = Graphic.scene(d, b, z, look, slide);
       const k = Math.min((canvas.clientWidth - 42) / z.w, (canvas.clientHeight - 42) / z.h, 1);
       canvas.innerHTML = `<div class="alone">${Graphic.svg(sc, { images: look, over: veil(sc), attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" role="img" aria-label="${esc(words)}"` })}</div>`;
     }
     canvas.scrollTop = at;
-    if (had) canvas.querySelector(`[data-size="${had}"]`)?.focus({ preventScroll: true });
-    const z = show !== 'all' && Graphic.size(show);
+    if (had)
+      canvas.querySelector(`[data-size="${had}"],[data-slide="${had}"]`)?.focus({ preventScroll: true });
+    const z = one;
+    $('turn').hidden = total < 2;
+    $('turn-n').textContent = `Slide ${slide + 1} of ${total}`;
+    $('turn-back').setAttribute('aria-disabled', !slide);
+    $('turn-next').setAttribute('aria-disabled', slide >= total - 1);
     $('tip').textContent = z
       ? `${times(z.w, z.h)} pixels. ${z.note || (z.safe.some(Boolean) ? 'Words stay out of the areas the app covers.' : 'Click any words to change them.')}`
-      : 'Choose a size to see it larger.';
-    $('cover').hidden = !(z ? [z] : chosen).some((s) => s.safe.some(Boolean));
+      : show === 'slides'
+        ? 'Choose a slide to see it larger.'
+        : 'Choose a size to see it larger.';
+    $('cover').hidden = show === 'slides' || !(z ? [z] : chosen).some((s) => s.safe.some(Boolean));
     $('cover').setAttribute('aria-pressed', covered);
   }
   $('show').addEventListener('change', (e) => {
     show = e.target.value;
     paintStage();
+    if (tab === 'words') panel(); // words can be different at one size
   });
+  const swipeSize = () =>
+    d.sizes.map(Graphic.size).find((z) => z.swipe) || Graphic.size('instagram-portrait');
+  const turn = (by) => {
+    const n = slide + by;
+    if (n < 0 || n >= Graphic.slides(d, Graphic.size(show))) return;
+    slide = n;
+    paintStage();
+    say($('turn-n').textContent);
+  };
+  $('turn-back').addEventListener('click', () => turn(-1));
+  $('turn-next').addEventListener('click', () => turn(1));
   $('cover').addEventListener('click', () => {
     covered = !covered;
     paintStage();
@@ -315,36 +350,43 @@
   canvas.addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]');
     if (go) return openTab(go.dataset.go, true);
-    const one = e.target.closest('[data-size]');
+    const one = e.target.closest('[data-size],[data-slide]');
     if (one) {
-      show = one.dataset.size;
+      slide = +one.dataset.slide || 0;
+      if (one.dataset.slide) {
+        show = swipeSize().id;
+        if (!d.sizes.includes(show))
+          change(() => (d.sizes = SIZES.map((z) => z.id).filter((z) => z === show || d.sizes.includes(z))));
+      } else show = one.dataset.size;
       paintStage();
+      if (tab === 'words') panel();
       $('show').focus();
       return;
     }
     const f = e.target.closest?.('[data-f]')?.dataset.f;
     if (f && !dragged) {
       openTab('words');
-      $('w-' + f)?.focus();
+      $(slide ? `s-${slide}-${f}` : 'w-' + f)?.focus();
     }
   });
   // drag a photo to choose the part that shows; the sliders under Look do the same
   canvas.addEventListener('pointerdown', (e) => {
     dragged = false;
-    if (show === 'all' || e.button || !e.target.closest('[data-photo]')) return;
+    if (show === 'all' || show === 'slides' || e.button || !e.target.closest('[data-photo]')) return;
     e.preventDefault();
     const svg = canvas.querySelector('svg');
     const k = Graphic.size(show).w / svg.getBoundingClientRect().width;
-    const sc = Graphic.scene(d, b, show, look);
-    const im = sc.groups[1].out.find((s) => s.photo);
+    const sc = Graphic.scene(d, b, show, look, slide);
+    const { out, clip } = sc.groups[1];
+    const im = out.find((s) => s.photo);
     const from = { x: e.clientX, y: e.clientY, px: d.pic.x, py: d.pic.y };
     const shift = (start, move, extra) =>
       extra > 1 ? Math.max(0, Math.min(100, start - ((move * k) / extra) * 100)) : start;
     const move = (ev) => {
       dragged = true;
       change(() => {
-        d.pic.x = shift(from.px, ev.clientX - from.x, im.w - sc.pic.w);
-        d.pic.y = shift(from.py, ev.clientY - from.y, im.h - sc.pic.h);
+        d.pic.x = shift(from.px, ev.clientX - from.x, im.w - clip.w);
+        d.pic.y = shift(from.py, ev.clientY - from.y, im.h - clip.h);
       }, 'photo-drag');
     };
     const stop = () => {
@@ -377,8 +419,12 @@
       cta: 'A short link, phone number or action.',
       source: 'Who published the number.',
     }; // prettier-ignore
+    const z = show !== 'all' && show !== 'slides' ? Graphic.size(show) : null;
+    const own = z && d.over[z.id];
+    const words = z ? Graphic.view(d, z.id) : d;
+    const others = Object.keys(d.over).filter((id) => Graphic.changed(d, id) && id !== z?.id);
     const fields = KINDS[d.kind][2].map((f) =>
-      field('w-' + f, Graphic.fieldName(d.kind, f), f === 'items' ? d.items.join('\n') : d[f], {
+      field('w-' + f, Graphic.fieldName(d.kind, f), f === 'items' ? words.items.join('\n') : words[f], {
         hint: hints[f],
         long: f === 'items',
         max: f === 'items' ? 1200 : Graphic.LIMITS[f],
@@ -388,11 +434,33 @@
       KINDS,
     )
       .map(([k, [n]]) => `<option value="${k}"${k === d.kind ? ' selected' : ''}>${n}</option>`)
-      .join('')}</select></div>${fields.join('')}${
+      .join(
+        '',
+      )}</select></div>${z ? tick('w-own', `Different words for ${called(z)}`, !!own, own ? 'What you change below shows at this size only. Clear a box to leave it out.' : 'For when this size needs fewer words.') : ''}${
+      others.length
+        ? `<p class="hint">${others.map((id) => called(Graphic.size(id))).join(', ')} ${others.length > 1 ? 'have' : 'has'} different words. Show that size to change them.</p>`
+        : ''
+    }${fields.join('')}${
       KINDS[d.kind][2].includes('items')
         ? choice('mark', 'Mark each one with', Object.entries(MARKS), d.mark)
         : ''
-    }${field('w-title', 'Name for your files', d.title, { hint: 'Not shown on the graphic. Leave it blank to use the headline.', max: 120 })}`;
+    }${slidesPart()}<h2>Your files</h2>${field('w-title', 'Name for your files', d.title, { hint: 'Not shown on the graphic. Leave it blank to use the headline.', max: 120 })}`;
+  }
+  function slidesPart() {
+    const items = ['list', 'alert'].includes(d.kind) && d.items.filter((i) => i.trim()).length > 1;
+    const icons = Object.entries(ICONS).sort((x, y) => x[1][0].localeCompare(y[1][0]));
+    const select = (id, label, list, value) =>
+      `<div class="f"><label for="${id}">${label}</label><select id="${id}">${list.map(([v, n]) => `<option value="${v}"${v === value ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
+    const last = d.slides.length;
+    return `<h2 id="slides-h" tabindex="-1">Slides</h2>
+<p>${last ? 'People swipe through these after the first one. Sizes that can’t be swiped show only the first.' : 'Add slides to make a carousel that people swipe through.'}</p>${d.slides
+      .map((x, i) => {
+        const n = i + 1;
+        return `<fieldset class="card"><legend>Slide ${n + 1}</legend>${field(`s-${n}-headline`, 'Headline', x.headline, { max: Graphic.LIMITS.headline })}${field(`s-${n}-body`, 'Details', x.body, { max: Graphic.LIMITS.body })}<div class="pair">${select(`s-${n}-icon`, 'Picture', [['', 'Same as the first'], ['none', 'None'], ...icons.map(([id, [name]]) => [id, name])], x.icon)}${select(`s-${n}-scheme`, 'Background', [['', 'Same as the first'], ...Object.entries(SCHEMES)], x.scheme)}</div>
+<div class="row"><button type="button" data-move="${n},-1"${n === 1 ? ' aria-disabled="true"' : ''}>Move up<span class="vh"> slide ${n + 1}</span></button><button type="button" data-move="${n},1"${n === last ? ' aria-disabled="true"' : ''}>Move down<span class="vh"> slide ${n + 1}</span></button><button type="button" data-cut="${n}">Delete<span class="vh"> slide ${n + 1}</span></button></div></fieldset>`;
+      })
+      .join('')}
+<div class="row">${last < MOST_SLIDES - 1 ? '<button type="button" id="s-add">Add a slide</button>' : `<p class="hint">That is the most slides, ${MOST_SLIDES}.</p>`}${items && !last ? '<button type="button" id="s-split">Turn the list into slides</button>' : ''}</div>`;
   }
   function lookPanel() {
     const swatch = ([k, n]) => {
@@ -405,6 +473,7 @@
     ]);
     const t = d.pic.type;
     const photo = look(d.pic.photo);
+    const partner = look(d.partner);
     return `${choice('scheme', 'Background', Object.entries(SCHEMES).map(swatch), d.scheme)}
 ${choice('pic', 'Picture', [['icon', 'Icon'], ['photo', 'Photo'], ['pattern', 'Pattern only'], ['none', 'None']], t)}${
       t === 'icon' ? choice('icon', 'Icon', icons, d.pic.icon, 'icons') : ''
@@ -420,7 +489,14 @@ ${slider('photo-x', 'Left to right', d.pic.x, 0, 100)}${slider('photo-y', 'Top t
         : ''
     }${
       t === 'icon' || t === 'pattern' ? choice('pattern', 'Pattern', Object.entries(PATTERNS), d.pattern) : ''
-    }${choice('align', 'Line up words', [['left', 'At the side'], ['center', 'In the center']], d.align)}`; // prettier-ignore
+    }${t === 'none' ? '' : choice('layout', 'Layout', Object.entries(LAYOUTS), d.layout)}${choice('align', 'Line up words', [['left', 'At the side'], ['center', 'In the center']], d.align)}
+<h2>Partner logo</h2>
+<p>For an event or campaign you share. It sits next to yours.</p>
+<div class="logo">${partner ? `<img src="${partner.url}" alt="Partner logo">` : ''}<button type="button" id="partner-pick">${partner ? 'Change' : 'Add a partner logo'}</button>${partner ? '<button type="button" id="partner-drop">Remove</button>' : ''}<input type="file" id="partner-file" accept="image/*" aria-label="Choose a partner logo file" hidden></div>
+${partner ? `<div class="f"><label for="l-partnerName">Partner’s name</label><small id="l-partnerName-h">Used in the alt text.</small><input id="l-partnerName" value="${esc(d.partnerName)}" maxlength="80" autocomplete="off" aria-describedby="l-partnerName-h"></div>` : ''}
+<h2>QR code</h2>
+<div class="f"><label for="l-qr">Link for a QR code</label><small id="l-qr-h">Shown on flyers and lobby screens only. People who see a post on their phone can’t scan it.</small><input id="l-qr" value="${esc(d.qr)}" maxlength="300" autocomplete="off" inputmode="url" spellcheck="false" aria-describedby="l-qr-h"></div>
+<button type="button" id="l-print">Add the flyer and screen sizes</button>`; // prettier-ignore
   }
   function brandPanel() {
     const logo = look(b.logo);
@@ -471,18 +547,21 @@ ${platforms
     const mark = (ok) =>
       `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ok ? 'm4 13 5 5L20 6' : 'M12 4v10M12 19.5v.1'}"/></svg>`;
     const n = d.sizes.length;
+    const count = d.sizes.reduce((t, id) => t + Graphic.slides(d, Graphic.size(id)), 0);
+    const big = (z) => (double && !z.scan ? 2 : 1);
     return `<div><h2>${bad.length ? `${bad.length} thing${bad.length > 1 ? 's' : ''} to look at` : 'Ready to post'}</h2>
 <ul class="verdicts">${[...bad, ...list.filter((c) => c.ok)].map((c) => `<li${c.ok ? '' : ' class="no"'}>${mark(c.ok)}<span>${c.ok ? esc(c.name) : `<span class="vh">To fix: </span>${esc(c.fail)}`}</span></li>`).join('')}</ul></div>
 <h2>Pictures</h2>
-${n ? `<button type="button" id="x-zip" class="go">Download ${n === 1 ? 'the picture' : `all ${n} sizes`} and alt text</button>` : '<button type="button" data-go="sizes">Choose sizes</button>'}
-${tick('x-double', 'Double size', double, 'Twice as many pixels, for a sharper look. The shape stays the same.')}
+${n ? `<button type="button" id="x-zip" class="go">Download ${count === 1 ? 'the picture' : n === 1 ? `all ${count} slides` : `all ${n} sizes`} and alt text</button>` : '<button type="button" data-go="sizes">Choose sizes</button>'}
+${tick('x-double', 'Double size', double, 'Twice as many pixels, for a sharper look. The shape stays the same. Flyers and screens are already large.')}
 <ul class="files">${d.sizes
       .map(Graphic.size)
-      .map((z) => `<li><span><b>${called(z)}</b><small>${times(z.w * (double ? 2 : 1), z.h * (double ? 2 : 1))}</small></span><button type="button" data-save="${z.id}">Download<span class="vh"> ${called(z)}</span></button></li>`)
+      .map((z) => `<li><span><b>${called(z)}</b><small>${times(z.w * big(z), z.h * big(z))}${Graphic.slides(d, z) > 1 ? `, ${Graphic.slides(d, z)} slides` : ''}</small></span><button type="button" data-save="${z.id}">Download<span class="vh"> ${called(z)}</span></button></li>`)
       .join('')}</ul>
 <h2>Alt text</h2>
-${field('x-alt', 'Description for people who can’t see the graphic', Graphic.altText(d, b), { hint: 'Paste this into the alt text box when you post.', long: true, max: 1500 })}
-<div class="row"><button type="button" id="x-copy">Copy alt text</button>${d.alt.trim() ? '<button type="button" id="x-auto">Write it from the graphic again</button>' : ''}</div>
+${field('x-alt', d.slides.length ? 'Slide 1' : 'Description for people who can’t see the graphic', Graphic.altText(d, b), { hint: 'Paste this into the alt text box when you post.', long: true, max: 1500 })}
+${d.slides.map((x, i) => field(`x-alt-${i + 1}`, `Slide ${i + 2}`, Graphic.altText(d, b, '', i + 1), { max: 1500 })).join('')}
+<div class="row"><button type="button" id="x-copy">Copy alt text</button>${d.alt.trim() || d.slides.some((x) => x.alt.trim()) ? '<button type="button" id="x-auto">Write it from the graphic again</button>' : ''}</div>
 <h2>Editable copy</h2>
 <p>A file that a colleague can open in Social Canvas and change.</p>
 <button type="button" id="x-json">Download editable copy</button>`; // prettier-ignore
@@ -521,6 +600,23 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
   });
 
   /* ---------- edits ---------- */
+  // where the words go: the graphic, or the one size that has its own
+  const here = () => d.over[show] || d;
+  // the preview follows the slide that is being edited
+  $('side').addEventListener('focusin', (e) => {
+    if (show === 'all' || show === 'slides' || !/^(s-\d+|w)-/.test(e.target.id) || e.target.id === 'w-own')
+      return;
+    const n = e.target.id[0] === 's' ? +e.target.id.split('-')[1] : 0;
+    if (n === slide || n >= Graphic.slides(d, Graphic.size(show))) return;
+    slide = n;
+    draw();
+  });
+  // a carousel needs at least one size that can be swiped
+  const addSwipe = () => {
+    if (d.sizes.some((id) => Graphic.size(id).swipe)) return;
+    d.sizes = SIZES.map((z) => z.id).filter((z) => z === 'instagram-portrait' || d.sizes.includes(z));
+    keep();
+  };
   const isHex = (v) => /^#?[0-9a-f]{6}$/i.test(v.trim());
   $('side').addEventListener('input', (e) => {
     const { id, name, value, checked } = e.target;
@@ -530,9 +626,21 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
     };
     if (id === 'w-kind')
       set(() => (d.kind = value), true);
-    else if (id === 'w-items') set(() => (d.items = Graphic.normalize({ items: value.split('\n').filter((l) => l.trim()) }).items));
-    else if (id.startsWith('w-')) set(() => (d[id.slice(2)] = value));
-    else if (name === 'mark' || name === 'scheme' || name === 'pattern' || name === 'align') set(() => (d[name] = value));
+    else if (id === 'w-own') {
+      set(() => {
+        if (checked) d.over[show] = {};
+        else delete d.over[show];
+      }, true);
+      say(checked ? 'Words below now change this size only' : 'This size uses the same words as the others');
+    } else if (id === 'w-items') set(() => (here().items = Graphic.normalize({ items: value.split('\n').filter((l) => l.trim()) }).items));
+    else if (id === 'w-title') set(() => (d.title = value));
+    else if (/^s-\d+-/.test(id)) {
+      const [, n, f] = id.split('-');
+      set(() => (d.slides[n - 1][f] = value));
+    } else if (id.startsWith('l-')) set(() => (d[id.slice(2)] = value));
+    else if (id.startsWith('x-alt-')) set(() => (d.slides[id.slice(6) - 1].alt = value));
+    else if (id.startsWith('w-')) set(() => (here()[id.slice(2)] = value));
+    else if (name === 'mark' || name === 'scheme' || name === 'pattern' || name === 'align' || name === 'layout') set(() => (d[name] = value));
     else if (name === 'pic') set(() => (d.pic.type = value), true);
     else if (name === 'icon') set(() => (d.pic.icon = value));
     else if (id === 'photo-alt') set(() => (d.pic.alt = value));
@@ -569,18 +677,20 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
     } else if (/^h-/.test(id) && !isHex(value)) {
       e.target.value = b[id.slice(2)];
       note('Use six letters or digits after the #, such as #0b5c4e.', true);
-    } else if ((id === 'photo-file' || id === 'logo-file') && files[0]) {
-      const logo = id === 'logo-file';
+    } else if (['photo-file', 'logo-file', 'partner-file'].includes(id) && files[0]) {
+      const partner = id === 'partner-file';
+      const logo = id !== 'photo-file';
       try {
         const made = await shrink(files[0], { max: logo ? 1000 : 2400, logo });
         const key = uid();
         await keepImage(key, made);
         change(() => {
-          if (logo) b.logo = key;
+          if (partner) Object.assign(d, { partner: key, partnerName: '' });
+          else if (logo) b.logo = key;
           else Object.assign(d.pic, { photo: key, x: 50, y: 50, zoom: 100, alt: '' });
         });
         panel();
-        $(logo ? 'logo-pick' : 'photo-alt').focus();
+        $(partner ? 'l-partnerName' : logo ? 'logo-pick' : 'photo-alt').focus();
         note(logo ? 'Logo added' : 'Photo added');
       } catch {
         note('This browser can’t open that file. Try a JPG or PNG.', true);
@@ -594,6 +704,40 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
     if (dataset.go) openTab(dataset.go, true);
     else if (id === 'photo-pick') $('photo-file').click();
     else if (id === 'logo-pick') $('logo-file').click();
+    else if (id === 'partner-pick') $('partner-file').click();
+    else if (id === 'partner-drop') {
+      change(() => Object.assign(d, { partner: '', partnerName: '' }));
+      panel();
+      $('partner-pick').focus();
+    } else if (id === 'l-print') {
+      change(() => (d.sizes = SIZES.filter((z) => z.scan || d.sizes.includes(z.id)).map((z) => z.id)));
+      note('Flyer and screen sizes added');
+    } else if (id === 's-add' || id === 's-split') {
+      const blank = { headline: '', body: '', icon: '', scheme: '', alt: '' };
+      change(() => {
+        if (id === 's-add') return d.slides.push(blank);
+        d.slides = d.items.filter((i) => i.trim()).map((i) => ({ ...blank, headline: i }));
+        d.kind = 'message';
+        return 0;
+      });
+      addSwipe();
+      panel();
+      $(`s-${id === 's-add' ? d.slides.length : 1}-headline`).focus();
+      if (id === 's-split') note('Each line is now a slide');
+    } else if (dataset.move) {
+      const [n, by] = dataset.move.split(',').map(Number);
+      if (t.getAttribute('aria-disabled')) return;
+      change(() => ([d.slides[n - 1], d.slides[n - 1 + by]] = [d.slides[n - 1 + by], d.slides[n - 1]]));
+      panel();
+      $(`s-${n + by}-headline`).focus();
+      say(`Moved to slide ${n + by + 1}`);
+    } else if (dataset.cut) {
+      const n = +dataset.cut;
+      change(() => d.slides.splice(n - 1, 1));
+      panel();
+      (d.slides.length ? $(`s-${Math.min(n, d.slides.length)}-headline`) : $('slides-h')).focus();
+      note('Slide deleted. Undo brings it back.');
+    }
     else if (id === 'logo-drop') {
       change(() => (b.logo = ''));
       panel();
@@ -635,20 +779,23 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
         note(`${name} deleted`);
       });
     } else if (dataset.pick) {
-      const on = { posts: (z) => !z.cover, covers: (z) => z.cover, all: () => true, none: () => false }[dataset.pick];
+      const on = { posts: (z) => !z.cover && !z.scan, covers: (z) => z.cover, all: () => true, none: () => false }[dataset.pick];
       change(() => (d.sizes = SIZES.filter(on).map((z) => z.id)));
       panel();
       say(`${d.sizes.length} sizes chosen`);
     } else if (id === 'x-copy') {
       try {
-        await navigator.clipboard.writeText(Graphic.altText(d, b));
+        await navigator.clipboard.writeText(altAll());
         note('Alt text copied');
       } catch {
         $('x-alt').select();
         note('Press Ctrl+C or Command+C to copy.');
       }
     } else if (id === 'x-auto') {
-      change(() => (d.alt = ''));
+      change(() => {
+        d.alt = '';
+        d.slides.forEach((x) => (x.alt = ''));
+      });
       panel();
       $('x-alt').focus();
     } else if (id === 'x-json') backup([item()], fileName(d));
@@ -657,16 +804,18 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
       t.setAttribute('aria-busy', true);
       try {
         if (dataset.save) {
-          const [name, blob] = await picture(d, b, Graphic.size(dataset.save));
-          download(blob, name);
+          const z = Graphic.size(dataset.save);
+          if (Graphic.slides(d, z) > 1) download(makeZip(await pictures(z)), `${fileName(d)}-${z.id}.zip`);
+          else {
+            const [name, blob] = await picture(d, b, z);
+            download(blob, name);
+          }
         } else {
           note('Making your pictures…');
           const files = [];
-          for (const z of d.sizes) {
-            const [name, blob] = await picture(d, b, Graphic.size(z));
-            files.push([name, new Uint8Array(await blob.arrayBuffer())]);
-          }
-          files.push(['alt-text.txt', new TextEncoder().encode(Graphic.altText(d, b) + '\n')]);
+          for (const id of d.sizes) files.push(...(await pictures(Graphic.size(id))));
+          const own = d.sizes.filter((id) => Graphic.changed(d, id)).map((id) => `${called(Graphic.size(id))}: ${Graphic.altText(d, b, id)}`);
+          files.push(['alt-text.txt', new TextEncoder().encode([altAll(), ...own].join('\n\n') + '\n')]);
           download(makeZip(files), `${fileName(d)}.zip`);
         }
       } catch (error) {
@@ -688,13 +837,28 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
     setTimeout(() => URL.revokeObjectURL(a.href), 20000);
     note(`${name} downloaded`);
   }
-  async function picture(x, brand, z) {
-    const sc = Graphic.scene(x, brand, z, look);
+  const altAll = () =>
+    d.slides.length
+      ? Array.from(
+          { length: 1 + d.slides.length },
+          (_, n) => `Slide ${n + 1}: ${Graphic.altText(d, b, '', n)}`,
+        ).join('\n\n')
+      : Graphic.altText(d, b);
+  async function pictures(z) {
+    const files = [];
+    for (let n = 0; n < Graphic.slides(d, z); n++) {
+      const [name, blob] = await picture(d, b, z, n);
+      files.push([name, new Uint8Array(await blob.arrayBuffer())]);
+    }
+    return files;
+  }
+  async function picture(x, brand, z, n = 0) {
+    const sc = Graphic.scene(x, brand, z, look, n);
     const texts = sc.groups.flatMap((g) => g.out).filter((s) => s.t === 'text');
     await Promise.all(
       texts.map((s) => document.fonts.load(`${s.face.slice(-3)} 40px "${s.face.slice(0, -4)}"`, s.text)),
     );
-    const k = double ? 2 : 1;
+    const k = double && !z.scan ? 2 : 1;
     const c = Object.assign(document.createElement('canvas'), { width: z.w * k, height: z.h * k });
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
@@ -711,7 +875,10 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
       blob = await make('image/jpeg', q);
       ext = 'jpg';
     }
-    return [`${fileName(x)}-${z.id}-${z.w * k}x${z.h * k}.${ext}`, blob];
+    return [
+      `${fileName(x)}-${z.id}${sc.total > 1 ? `-slide-${n + 1}` : ''}-${z.w * k}x${z.h * k}.${ext}`,
+      blob,
+    ];
   }
   const toText = (blob) =>
     new Promise((done) => {
@@ -722,7 +889,7 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
   async function backup(items, base) {
     const brands = store.brands.filter((i) => items.some((x) => x.d.brand === i.id) || items.length !== 1);
     const pictures = {};
-    for (const id of [...items.map((i) => i.d.pic.photo), ...brands.map((i) => i.b.logo)])
+    for (const id of [...items.flatMap((i) => [i.d.pic.photo, i.d.partner]), ...brands.map((i) => i.b.logo)])
       if (look(id) && !pictures[id])
         pictures[id] = { w: look(id).w, h: look(id).h, data: await toText(look(id).blob) };
     const text = JSON.stringify({ app: 'social-canvas', items, brands, pictures }, null, 1);
@@ -749,6 +916,7 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
     future = [];
     tab = 'words';
     show = 'all';
+    slide = 0;
     save();
   }
   function create(raw) {
@@ -824,6 +992,10 @@ ${field('x-alt', 'Description for people who can’t see the graphic', Graphic.a
         img.hidden = true;
       }
   }
+  $('groups').addEventListener('change', (e) => {
+    for (const g of document.querySelectorAll('[data-group]'))
+      g.hidden = e.target.value !== 'all' && g.dataset.group !== e.target.value;
+  });
   $('mine-list').addEventListener('click', (e) => {
     const t = e.target.closest('[data-open],[data-copy],[data-drop]');
     if (!t) return;

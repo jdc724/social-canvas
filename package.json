@@ -1,6 +1,6 @@
 {
   "name": "social-canvas",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Create branded social media graphics in standard platform dimensions",
   "homepage": "https://jdc724.github.io/social-canvas/",
@@ -30,7 +30,9 @@
     "@iconify-json/healthicons": "^1.2.19",
     "axe-core": "^4.14.1",
     "fontkit": "^3.1.1",
+    "jsqr": "^1.4.0",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "qrcode-generator": "^1.4.4"
   }
 }

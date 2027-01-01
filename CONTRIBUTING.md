@@ -11,6 +11,7 @@ All templates are in [`assets/js/data.js`](assets/js/data.js). One looks like th
 ```js
 {
   slug: 'mosquito-bites',
+  group: 'prevention',
   name: 'Mosquito bites',
   summary: 'Three ways to avoid bites and the germs they carry.',
   tip: 'If a virus has been found in local mosquitoes, say so and name the area.',
@@ -27,6 +28,8 @@ All templates are in [`assets/js/data.js`](assets/js/data.js). One looks like th
 ```
 
 - Kinds are `message`, `list`, `event`, `alert`, `number` and `quote`. Schemes are `main`, `light`, `accent` and `pop`.
+- Groups are listed in `GROUPS`, just above the templates.
+- For a carousel, add `slides`, each with a `headline`, and a `body`, `icon` or `scheme` if it needs one. Use `sizes: SWIPE`.
 - Put anything a department must decide in [square brackets].
 - Give a source in `LINKS` for every health fact. Prefer public agencies.
 - Keep it under 50 words. `npm run validate` fails if the usual sizes have to leave any out.
@@ -34,7 +37,7 @@ All templates are in [`assets/js/data.js`](assets/js/data.js). One looks like th
 
 ## Change a size
 
-Sizes are at the top of [`assets/js/graphic.js`](assets/js/graphic.js). `safe` is the number of pixels that the platform covers or crops at the top, right, bottom and left. Link to the platform's own help page in your pull request if it has one.
+Sizes are at the top of [`assets/js/graphic.js`](assets/js/graphic.js). `safe` is the number of pixels that the platform covers or crops at the top, right, bottom and left. `swipe` is how many pictures one post can hold. Link to the platform's own help page in your pull request if it has one.
 
 ## Build and test
 

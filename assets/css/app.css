@@ -743,6 +743,7 @@ button:disabled {
   max-width: none !important;
 }
 #canvas {
+  position: relative; /* keeps hidden labels inside the scrolling area */
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -810,6 +811,7 @@ button:disabled {
 
 #side {
   overflow: auto;
+  position: relative;
   padding: 0 24px 40px;
 }
 .tabs {
@@ -1108,4 +1110,50 @@ body.editing {
     height: auto;
     min-height: 0;
   }
+}
+
+/* carousels */
+.wall .deck svg {
+  box-shadow:
+    7px 7px 0 -1px #a9bfb7,
+    14px 14px 0 -2px #c3d3cd;
+  margin-bottom: 22px;
+}
+#turn {
+  justify-content: center;
+}
+#turn-n {
+  min-width: 110px;
+  text-align: center;
+  font-weight: 600;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 16px 16px;
+}
+.card > * + * {
+  margin-top: 14px;
+}
+#side .card legend {
+  padding: 0 6px;
+  margin-inline-start: -6px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+.pair select {
+  width: 100%;
+}
+.group + .group {
+  margin-top: 30px;
+}
+.group h3 {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+#groups {
+  margin: 14px 0 22px;
 }

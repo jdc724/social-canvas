@@ -47,7 +47,25 @@ export const GUIDE = [
     'sizes',
     'Pick the sizes you need',
     `<p>If you only make one, make the portrait post. It fits Instagram, Facebook, LinkedIn and Threads. Add the link preview for posts that share a web page, and the story size for alerts.</p>
-<p>In stories, the app covers the top and bottom of the screen with names and buttons. Social Canvas keeps words out of those areas. Choose <b>Covered areas</b> above the preview to see them. The <a href="../sizes/">size chart</a> lists every size.</p>`,
+<p>In stories, the app covers the top and bottom of the screen with names and buttons. Social Canvas keeps words out of those areas. Choose <b>Covered areas</b> above the preview to see them. The <a href="../sizes/">size chart</a> lists every size.</p>
+<p>If one size is too small for all the words, show it in the preview and turn on <b>Different words</b> for that size.</p>`,
+  ],
+  [
+    'carousels',
+    'Use a carousel for steps',
+    `<p>A carousel works well for steps, signs to watch for and common questions. Write the list first, then choose <b>Turn the list into slides</b> under Words.</p>
+<ul class="ticks"><li>Make the first slide a reason to swipe: a question, or a promise of what people will learn.</li>
+<li>Keep each slide to one idea and a sentence or two.</li>
+<li>Put what to do next on the last slide.</li>
+<li>Some people only see the first slide. If the message is urgent, use a single graphic.</li>
+<li>Each slide needs its own alt text. The download has it, in order.</li></ul>
+<p>Most platforms hold 10 or more pictures in a post. X and Bluesky hold 4.</p>`,
+  ],
+  [
+    'qr-codes',
+    'Save QR codes for walls and paper',
+    `<p>Nobody can scan a code on the phone they are holding. Social Canvas puts a QR code only on the letter flyer and the lobby screen. In a post, use a link.</p>
+<p>Always print the web address too, for people who don’t scan codes, and test the code on a printed copy.</p>`,
   ],
   [
     'languages',

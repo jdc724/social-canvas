@@ -9,16 +9,20 @@ Create branded social media graphics in standard platform dimensions, with templ
 
 ## What it does
 
-- **Fits every platform.** Write the message once. It is laid out again for each of 22 sizes, from Instagram posts to YouTube banners.
+- **Fits every platform.** Write the message once. It is laid out again for each of 24 sizes, from Instagram posts to YouTube banners and letter flyers.
+- **Makes carousels.** Add up to 10 slides, or turn a list into slides with one button.
+- **Lets you adjust.** Use different words at one size, move the picture, or add a partner's logo or a QR code.
 - **Keeps your brand.** Save a logo, three colors and a font, and every graphic uses them. Add a brand for each program.
 - **Stays easy to read.** Words never sit on a photo or under an app's buttons, and they switch between dark and white to suit each color.
-- **Starts from real messages.** 15 templates cover clinics, heat alerts, boil water notices, job openings and more.
+- **Starts from real messages.** 41 templates cover clinics, alerts, prevention, job openings and more.
 - **Writes the alt text.** It comes from the graphic and goes in the download.
 - **Keeps your work private.** There are no accounts or analytics, and graphics and photos stay in the browser.
 
 | Icons, patterns and photos | Checks and downloads |
 | --- | --- |
 | ![The Look panel with background, picture and icon choices beside a portrait post](assets/img/screenshot-look.png) | ![The Download panel with a list of checks beside a story. The areas that the app covers are shaded.](assets/img/screenshot-download.png) |
+
+![A stroke awareness carousel with five slides, and the form that edits each one](assets/img/screenshot-slides.png)
 
 ## Sizes
 
@@ -33,26 +37,19 @@ Create branded social media graphics in standard platform dimensions, with templ
 | Pinterest | Pin 1000 × 1500 |
 | TikTok | Photo post or cover 1080 × 1920 |
 | YouTube | Video thumbnail 1280 × 720<br>Channel banner 2560 × 1440 |
+| Print and screens | Lobby screen or slide 1920 × 1080<br>Letter flyer 2550 × 3300 |
 
 Platforms change their sizes, and guides don't always agree. Where they differ, the app says so. Sizes were last checked on January 1, 2027.
 
 ## Templates
 
-- **Vaccine clinic.** The date, time and place of a flu shot clinic.
-- **Extreme heat alert.** What to do on a dangerously hot day, and when to call 911.
-- **Boil water notice.** How to make tap water safe while a notice is in effect.
-- **Handwashing steps.** The five steps, in order.
-- **Overdose response.** What a bystander can do when someone may be overdosing.
-- **988 Lifeline.** An invitation to call or text for support.
-- **Mosquito bites.** Three ways to avoid bites and the germs they carry.
-- **Safe sleep for babies.** Where and how babies sleep safest.
-- **Quit smoking.** Free coaching by phone for people who want to quit.
-- **Food safety steps.** Clean, separate, cook and chill.
-- **One number.** A single figure with its meaning and its source.
-- **Community survey.** An invitation to help set local health priorities.
-- **Now hiring.** A job opening with the pay and the deadline.
-- **Client or partner quote.** A person’s words about a program.
-- **Page cover.** A matching banner for the top of each of your profiles.
+| Group | Templates |
+| --- | --- |
+| Clinics and services | Vaccine clinic, 988 Lifeline, Quit smoking, Back-to-school vaccines, RSV vaccine, STI testing, Blood pressure check, Prediabetes risk test, Colorectal cancer screening, WIC sign-up, Breastfeeding support group, Medicine take-back day |
+| Alerts and emergencies | Extreme heat alert, Boil water notice, Wildfire smoke alert, Generator safety, Swim advisory, Food recall, Children in hot cars |
+| Everyday prevention | Handwashing steps, Overdose response, Mosquito bites, Safe sleep for babies, Food safety steps, One number, Animal bites and rabies, Water safety, When to stay home sick, Lead and children, Radon testing |
+| Carousels | Signs of a stroke, Emergency kit, How to remove a tick, Your first visit |
+| Department news | Community survey, Now hiring, Client or partner quote, Page cover, Public meeting, Office closed, Public health week |
 
 Text in [square brackets] is for your department to fill in. The templates are a starting point, not medical advice. Each one that states a health fact links to its source.
 
@@ -87,13 +84,14 @@ assets/js/app.js       Pages, editing and downloads
 assets/js/zip.js       Puts the pictures in one file
 assets/js/metrics.js   Letter widths, so layout is the same everywhere
 assets/js/icons.js     Icons
+assets/js/qr.js        QR codes
 scripts/guide.mjs      Guide
 templates/, sizes/, guide/   Generated pages
 scripts/               Build, checks and tests
 site.json              Site address and last-updated date
 ```
 
-`npm run validate` lays out more than 6,000 graphics, including 1,500 made-up ones with random colors and languages. It fails if words overlap, touch a picture, enter a covered area or have less than 4.5 to 1 contrast. `npm test` downloads every size and checks its dimensions and file limit.
+`npm run validate` lays out more than 17,000 graphics, including 1,500 made-up ones with random colors and languages. It fails if words overlap, touch a picture, enter a covered area or have less than 4.5 to 1 contrast. `npm test` downloads every size and checks its dimensions and file limit, and it scans the QR codes.
 
 ## Accessibility
 
@@ -113,4 +111,4 @@ Corrections and suggestions are welcome, especially from people who do this work
 
 Code is under the [MIT License](LICENSE). Template and guide content, meaning `assets/js/data.js`, `scripts/guide.mjs` and the pages generated from them, is under [CC BY 4.0](LICENSE-CONTENT). To credit it: "Social Canvas by jdc724, CC BY 4.0", with a link to this repository. Graphics you make are yours.
 
-Icons are from [Health Icons](https://healthicons.org/) ([license](assets/licenses/healthicons-LICENSE.txt)). The typefaces are [Public Sans](https://public-sans.digital.gov/), [Source Serif 4](https://github.com/adobe-fonts/source-serif), [Nunito](https://github.com/googlefonts/nunito) and [Barlow Condensed](https://github.com/jpt/barlow) (SIL Open Font License). The photo of John Corbin isn't covered by either license. This is an independent project, not affiliated with or endorsed by the platforms it names or the agencies it links to.
+Icons are from [Health Icons](https://healthicons.org/) ([license](assets/licenses/healthicons-LICENSE.txt)). QR codes use [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). The typefaces are [Public Sans](https://public-sans.digital.gov/), [Source Serif 4](https://github.com/adobe-fonts/source-serif), [Nunito](https://github.com/googlefonts/nunito) and [Barlow Condensed](https://github.com/jpt/barlow) (SIL Open Font License). The photo of John Corbin isn't covered by either license. This is an independent project, not affiliated with or endorsed by the platforms it names or the agencies it links to.

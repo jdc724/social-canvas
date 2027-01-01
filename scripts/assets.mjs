@@ -63,8 +63,23 @@ const ICONS = {
   'animal-mosquitos': 'Mosquito',
   'animal-tick': 'Tick',
   walking: 'Walking',
+  swim: 'Swimming',
+  'animal-bat': 'Bat',
+  'diabetes-measure': 'Blood sugar test',
+  neurology: 'Brain',
+  colon: 'Colon',
+  'test-tubes': 'Test tubes',
+  fruits: 'Fruit',
+  'accident-and-emergency': 'Emergency care',
   bike: 'Bicycle',
 };
+
+/* ---------- QR codes ---------- */
+writeFileSync(
+  ROOT + 'js/qr.js',
+  '// QR codes, by Kazuhiko Arase (MIT): https://github.com/kazuhikoarase/qrcode-generator\n' +
+    readFileSync(need.resolve('qrcode-generator/qrcode.js'), 'utf8').replace(/\r/g, ''),
+);
 
 /* ---------- fonts ---------- */
 rmSync(ROOT + 'fonts', { recursive: true, force: true });

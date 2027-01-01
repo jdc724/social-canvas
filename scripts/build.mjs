@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { Graphic, SAMPLE, TEMPLATES, LINKS } from './content.mjs';
+import { Graphic, SAMPLE, TEMPLATES, LINKS, GROUPS } from './content.mjs';
 import { GUIDE } from './guide.mjs';
 import { outliner } from './outline.mjs';
 
@@ -147,28 +147,52 @@ ${footer(base)}
 const out = new Map();
 const SHOTS = {
   posts: ['instagram-portrait', 'instagram-story', 'linkedin-post'],
+  slides: ['instagram-portrait'],
   covers: ['facebook-cover', 'linkedin-cover', 'youtube-banner'],
 };
 const made = new Map(
   TEMPLATES.map((t) => {
     const d = Graphic.normalize(t.design);
     const cover = d.sizes.every((id) => Graphic.size(id).cover);
-    return [t, { d, sizes: SHOTS[cover ? 'covers' : 'posts'], alt: Graphic.describe(d, SAMPLE) }];
+    return [
+      t,
+      {
+        d,
+        sizes: d.slides.length ? SHOTS.slides : SHOTS[cover ? 'covers' : 'posts'],
+        alt: Graphic.altText(d, SAMPLE),
+      },
+    ];
   }),
 );
 const px = (z) => `${z.w} × ${z.h}`;
-const thumbs = (toPage, toApp) => `<ul class="thumbs">
-${list(TEMPLATES, (t) => {
-  const first = made.get(t).sizes[0];
-  return `<li><img src="${toPage}${t.slug}-${first}.svg" alt="" data-slug="${t.slug}" data-size="${first}" width="250" height="250" loading="lazy"><div class="about"><b>${esc(t.name)}</b><span>${esc(t.summary)}</span></div><div class="row"><a href="${toPage}${t.slug}.html">Preview<span class="vh"> ${esc(t.name)}</span></a><a class="cta" href="${toApp}?use=${t.slug}">Use<span class="vh"> ${esc(t.name)} template</span></a></div></li>`;
-})}
-</ul>`;
+const groupList = Object.entries(GROUPS);
+const thumbs = (toPage, toApp, h) =>
+  list(
+    groupList,
+    ([
+      g,
+      name,
+    ]) => `<section class="group" data-group="${g}" aria-labelledby="${g}"><${h} id="${g}">${name}</${h}>
+<ul class="thumbs">
+${list(
+  TEMPLATES.filter((t) => t.group === g),
+  (t) => {
+    const first = made.get(t).sizes[0];
+    return `<li><img src="${toPage}${t.slug}-${first}.svg" alt="" data-slug="${t.slug}" data-size="${first}" width="250" height="250" loading="lazy"><div class="about"><b>${esc(t.name)}</b><span>${esc(t.summary)}</span></div><div class="row"><a href="${toPage}${t.slug}.html">Preview<span class="vh"> ${esc(t.name)}</span></a><a class="cta" href="${toApp}?use=${t.slug}">Use<span class="vh"> ${esc(t.name)} template</span></a></div></li>`;
+  },
+)}
+</ul></section>`,
+  );
 for (const t of TEMPLATES) {
   const { d, sizes, alt } = made.get(t);
-  for (const id of sizes)
+  const files = d.slides.length
+    ? [0, ...d.slides.map((_, i) => i + 1)].map((n) => [sizes[0], n])
+    : sizes.map((id) => [id, 0]);
+  const file = ([id, n]) => `${t.slug}-${id}${n ? `-${n + 1}` : ''}.svg`;
+  for (const f of files)
     out.set(
-      `templates/${t.slug}-${id}.svg`,
-      Graphic.svg(Graphic.scene(d, SAMPLE, id), { outline: outliner() }) + '\n',
+      `templates/${file(f)}`,
+      Graphic.svg(Graphic.scene(d, SAMPLE, f[0], null, f[1]), { outline: outliner() }) + '\n',
     );
   const links = (t.links ?? []).map((id) => LINKS[id]);
   out.set(
@@ -187,18 +211,18 @@ for (const t of TEMPLATES) {
       cta: `<a class="cta" href="../?use=${t.slug}">Use this template</a>`,
       extra: { image: `${SITE}templates/${t.slug}-${sizes[0]}.svg` },
       main: `<div class="shots">
-${list(sizes, (id, i) => {
+${list(files, ([id, n], i) => {
   const z = Graphic.size(id);
-  const w = Math.round(z.cover ? 560 : z.w > z.h ? 336 : (430 * z.w) / z.h);
-  return `<figure><img src="${t.slug}-${id}.svg" alt="${i ? 'The same message in a different shape' : esc(alt)}" width="${w}" height="${Math.round((w * z.h) / z.w)}"><figcaption>${z.platform} ${z.name[0].toLowerCase()}${z.name.slice(1)}, ${px(z)}</figcaption></figure>`;
+  const w = Math.round(z.cover ? 560 : z.w > z.h ? 336 : ((d.slides.length ? 400 : 430) * z.w) / z.h);
+  return `<figure><img src="${file([id, n])}" alt="${n ? esc(Graphic.altText(d, SAMPLE, '', n)) : i ? 'The same message in a different shape' : esc(alt)}" width="${w}" height="${Math.round((w * z.h) / z.w)}"><figcaption>${d.slides.length ? `Slide ${n + 1}` : `${z.platform} ${z.name[0].toLowerCase()}${z.name.slice(1)}, ${px(z)}`}</figcaption></figure>`;
 })}
 </div>
-<p>It is shown in sample colors. Your own colors, font and logo replace them, and you can download it in ${Graphic.SIZES.length} sizes.</p>
+<p>It is shown in sample colors. Your own colors, font and logo replace them, and you can download it in ${d.slides.length ? `the ${Graphic.SIZES.filter((z) => z.swipe).length} sizes that hold a carousel` : `${Graphic.SIZES.length} sizes`}.</p>
 <h2>Before you post</h2>
 <p>${esc(t.tip)}</p>
 <h2>Alt text</h2>
 <p>Social Canvas writes this from the graphic and updates it as you edit.</p>
-<p class="says">${esc(alt)}</p>${
+${[0, ...d.slides.map((_, i) => i + 1)].map((n) => `<p class="says">${d.slides.length ? `<b>Slide ${n + 1}.</b> ` : ''}${esc(Graphic.altText(d, SAMPLE, '', n))}</p>`).join('\n')}${
         links.length
           ? `
 <h2>Where the facts come from</h2>
@@ -220,7 +244,10 @@ out.set(
     crumbs: [['Templates', 'templates/']],
     cta: '<a class="cta" href="../">Open Social Canvas</a>',
     type: 'CollectionPage',
-    main: thumbs('', '../'),
+    main: `<nav aria-label="On this page"><ul class="toc">
+${list(groupList, ([g, name]) => `<li><a href="#${g}">${name}</a></li>`)}
+</ul></nav>
+${thumbs('', '../', 'h2')}`,
   }),
 );
 const platforms = [...new Set(Graphic.SIZES.map((z) => z.platform))];
@@ -243,7 +270,7 @@ out.set(
     main: `<p>Platforms change these, and guides don’t always agree. These sizes were last checked in January 2027. Something wrong? <a href="${repository}/issues/new/choose">Tell us</a>.</p>
 ${list(
   platforms,
-  (p) => `<h2 id="${p.toLowerCase()}">${p}</h2>
+  (p) => `<h2 id="${p.toLowerCase().replace(/ /g, '-')}">${p}</h2>
 <div class="scroll" role="region" aria-label="${p} sizes" tabindex="0"><table class="data"><thead><tr><th scope="col">Use</th><th scope="col">Pixels</th><th scope="col">Shape</th><th scope="col">Good to know</th></tr></thead><tbody>
 ${list(
   Graphic.SIZES.filter((z) => z.platform === p),
@@ -254,7 +281,7 @@ ${list(
       Boolean,
     );
     const clear = keep.length && !z.cover ? `Keep words out of ${keep.slice(0, -1).join(', ')} and ${keep.at(-1)}.` : ''; // prettier-ignore
-    return `<tr><th scope="row">${z.name}</th><td>${px(z)}</td><td>${shape(z)}</td><td>${[clear, z.note].filter(Boolean).join(' ') || `Up to ${z.max} MB.`}</td></tr>`;
+    return `<tr><th scope="row">${z.name}</th><td>${px(z)}</td><td>${shape(z)}</td><td>${[clear, z.note].filter(Boolean).join(' ') || ''}${z.swipe ? ` Holds up to ${z.swipe} pictures.` : ''}${z.scan ? '' : ` Up to ${z.max} MB.`}</td></tr>`;
   },
 )}
 </tbody></table></div>`,
@@ -323,7 +350,11 @@ home = fill(
     },
   }) + (GOOGLE ? `\n<meta name="google-site-verification" content="${esc(GOOGLE)}">` : ''),
 );
-home = fill(home, 'templates', thumbs('templates/', './'));
+home = fill(
+  home,
+  'templates',
+  `<fieldset id="groups"><legend class="vh">Show templates for</legend><div class="pick">${[['all', `All ${TEMPLATES.length}`], ...groupList].map(([g, name], i) => `<label><input type="radio" name="group" value="${g}"${i ? '' : ' checked'}><span>${name}</span></label>`).join('')}</div></fieldset>\n${thumbs('templates/', './', 'h3')}`,
+);
 home = fill(home, 'footer', footer('', true));
 out.set('index.html', home);
 

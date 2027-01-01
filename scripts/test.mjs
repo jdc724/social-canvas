@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { Graphic, TEMPLATES } from './content.mjs';
 import { serve } from './serve.mjs';
 
+const jsqr = readFileSync(createRequire(import.meta.url).resolve('jsqr'), 'utf8');
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE = JSON.parse(readFileSync(ROOT + 'site.json', 'utf8')).site;
@@ -108,6 +109,11 @@ try {
   assert.equal(await focused(page), 'w-kind');
   await page.selectOption('#w-kind', 'list');
   assert.match(await page.inputValue('#w-items'), /Rest in the shade/);
+
+  assert.ok(
+    await page.evaluate('document.documentElement.scrollHeight <= innerHeight'),
+    'the editor fits the window',
+  );
 
   // tabs by arrow key, sizes by check box
   await page.focus('#tab-words');
@@ -272,6 +278,104 @@ try {
   }, Array.from(plain.data));
   assert.ok(off > 0.01 && off < 0.2, `only the words differ from a preview without words (${off})`);
 
+  /* ---------- carousels ---------- */
+  await visit(page, '?use=handwashing');
+  await page.click('#s-split');
+  assert.equal(await focused(page), 's-1-headline');
+  d = await saved(page);
+  assert.equal(d.slides.length, 5);
+  assert.equal(d.slides[2].headline, 'Scrub for at least 20 seconds');
+  await page.click('[data-move="3,-1"]');
+  assert.equal(await focused(page), 's-2-headline');
+  assert.equal((await saved(page)).slides[1].headline, 'Scrub for at least 20 seconds');
+  await page.click('[data-cut="5"]');
+  await page.click('#s-add');
+  assert.equal(await focused(page), 's-5-headline');
+  await page.keyboard.type('All done');
+  await page.selectOption('#s-5-icon', 'heart');
+  await page.selectOption('#s-5-scheme', 'pop');
+  await page.focus('#show');
+  await page.selectOption('#show', 'instagram-portrait');
+  await page.click('#turn-next');
+  assert.equal(await page.textContent('#turn-n'), 'Slide 2 of 6');
+  await page.click('#canvas [data-f=headline]');
+  assert.equal(await focused(page), 's-1-headline', 'words on a slide lead to their field');
+  await page.focus('#s-5-headline');
+  await page.waitForFunction(() => document.querySelector('#turn-n').textContent === 'Slide 6 of 6');
+  await page.selectOption('#show', 'slides');
+  assert.equal(await page.locator('#canvas [data-slide]').count(), 6);
+  await page.click('#canvas [data-slide="3"]');
+  assert.equal(await page.textContent('#turn-n'), 'Slide 4 of 6');
+
+  // different words at one size
+  await page.selectOption('#show', 'facebook-link');
+  await page.check('#w-own');
+  await page.fill('#w-headline', 'Wash up');
+  d = await saved(page);
+  assert.equal(d.headline, 'Five steps to clean hands');
+  assert.equal(d.over['facebook-link'].headline, 'Wash up');
+  await page.selectOption('#show', 'instagram-portrait');
+  assert.equal(await page.inputValue('#w-headline'), 'Five steps to clean hands');
+
+  // the flyer's QR code can be scanned
+  await page.click('#tab-look');
+  await page.fill('#l-qr', 'maplecounty.example/hands');
+  await page.click('#l-print');
+  await page.click('label:has([name=layout][value=card])');
+  await page.click('#tab-sizes');
+  for (const id of ['linkedin-post', 'x-post', 'instagram-story']) await page.uncheck('#z-' + id);
+  await page.click('#tab-out');
+  const deck = unzip((await grab(page, '#x-zip')).data);
+  assert.deepEqual(
+    [...deck.keys()].filter((n) => n.includes('portrait')).map((n) => n.match(/slide-\d/)[0]),
+    [1, 2, 3, 4, 5, 6].map((n) => `slide-${n}`),
+  );
+  assert.match(
+    deck.get('alt-text.txt').toString(),
+    /Slide 6: All done\.[\s\S]*Facebook link preview: Wash up\./,
+  );
+  for (const [name, data] of deck) writeFileSync(OUT + name, data);
+  const flyer = [...deck].find(([n]) => n.includes('letter-flyer'))[1];
+  assert.deepEqual(pngSize(flyer), [2550, 3300]);
+  await page.evaluate(jsqr);
+  for (const part of ['letter-flyer', 'lobby-screen']) {
+    const code = await page.evaluate(
+      async (text) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + text;
+        await img.decode();
+        const c = Object.assign(document.createElement('canvas'), {
+          width: img.width / 2,
+          height: img.height / 2,
+        });
+        const x = c.getContext('2d');
+        x.drawImage(img, 0, 0, c.width, c.height);
+        return window.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data;
+      },
+      [...deck].find(([n]) => n.includes(part))[1].toString('base64'),
+    );
+    assert.equal(code, 'https://maplecounty.example/hands', part);
+  }
+
+  // partner logo, and the template filter
+  await page.click('#tab-look');
+  await page.setInputFiles('#partner-file', {
+    name: 'p.png',
+    mimeType: 'image/png',
+    buffer: await make(200, 100, "x.fillStyle='#246';x.fillRect(0,0,w,h)"),
+  });
+  await page.waitForSelector('#l-partnerName');
+  assert.equal(await focused(page), 'l-partnerName');
+  await page.keyboard.type('Maple Schools');
+  await page.click('#tab-out');
+  assert.match(await page.inputValue('#x-alt'), /From Maple County Health and Maple Schools\.$/);
+  await page.click('#n-start');
+  await page.click('label:has([name=group][value=carousels])');
+  assert.equal(
+    await page.locator('.thumbs li:visible').count(),
+    TEMPLATES.filter((t) => t.group === 'carousels').length,
+  );
+
   // real letters are no wider than the layout expects
   const wide = await page.evaluate(
     async (texts) => {
@@ -311,7 +415,7 @@ try {
   const file = { name: 'b.json', mimeType: 'application/json', buffer: backup.data };
   await fresh.setInputFiles('#restore-file', file);
   await fresh.waitForFunction(() =>
-    /2 graphics and 1 brand opened/.test(document.querySelector('#restore-msg').textContent),
+    /3 graphics and 1 brand opened/.test(document.querySelector('#restore-msg').textContent),
   );
   assert.ok((await fresh.locator('#mine-list image').count()) >= 2, 'photos and logos come along');
   assert.ok((await fresh.locator('.thumbs .mine').count()) > 0, 'templates use the brand');
@@ -320,10 +424,10 @@ try {
   await fresh.setInputFiles('#restore-file', { ...file, buffer: Buffer.from('{"x":1}') });
   await fresh.waitForFunction(() => /does not hold/.test(document.querySelector('#restore-msg').textContent));
   await fresh.locator('[data-copy]').first().click();
-  assert.equal(await fresh.locator('#mine-list li').count(), 3);
+  assert.equal(await fresh.locator('#mine-list li').count(), 4);
   await fresh.locator('[data-drop]').first().click();
   await fresh.click('#ask-yes');
-  assert.equal(await fresh.locator('#mine-list li').count(), 2);
+  assert.equal(await fresh.locator('#mine-list li').count(), 3);
 
   /* ---------- accessibility ---------- */
   const pages = [
@@ -348,7 +452,14 @@ try {
       await audit(view, `${path || 'home'} ${at}`);
       views++;
     }
-    for (const slug of ['vaccine-clinic', 'extreme-heat', 'measles-number', 'client-quote', 'page-cover']) {
+    for (const slug of [
+      'vaccine-clinic',
+      'extreme-heat',
+      'measles-number',
+      'client-quote',
+      'page-cover',
+      'stroke-signs',
+    ]) {
       await visit(view, `?use=${slug}`);
       for (const tab of ['words', 'look', 'brand', 'sizes', 'out']) {
         await view.click('#tab-' + tab);
@@ -359,6 +470,9 @@ try {
       await audit(view, `${slug} one size ${at}`);
       views++;
     }
+    await view.selectOption('#show', 'slides');
+    await audit(view, `slides ${at}`);
+    views++;
     await view.click('#tab-look');
     await view.click('label:has([name=pic][value=photo])');
     await view.setInputFiles('#photo-file', {

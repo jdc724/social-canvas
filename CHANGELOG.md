@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (2027-01-01)
+
+- Carousels of up to 10 slides, and a button that turns a list into slides
+- Twenty-six more templates, in groups: 41 in all, with four carousels
+- Different words for one size
+- Three layouts, and dot, ray and stripe patterns
+- A partner logo beside your own
+- Letter flyer and lobby screen sizes, with a QR code
+- Larger words on slides with little to say
+
 ## 1.0.0 (2027-01-01)
 
 First release.

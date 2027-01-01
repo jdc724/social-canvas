@@ -36,6 +36,13 @@ await page.selectOption('#show', 'instagram-story');
 await page.click('#cover');
 await shot('screenshot-download');
 
+await page.goto(`${url}?use=stroke-signs`);
+await page.selectOption('#show', 'slides');
+await page.evaluate(() => {
+  document.querySelector('#side').scrollTop = document.querySelector('#slides-h').offsetTop - 60;
+});
+await shot('screenshot-slides');
+
 await page.goto(url);
 const art = (w, h, body) =>
   `<!DOCTYPE html><link rel="stylesheet" href="${url}assets/css/fonts.css"><style>*{margin:0;box-sizing:border-box}body{width:${w}px;height:${h}px;background:#0c3a34;color:#fff;font-family:'Public Sans';overflow:hidden;position:relative}svg,img{position:absolute;border-radius:10px}</style>${body}`;

@@ -6,21 +6,23 @@ const Graphic = (() => {
      safe: pixels the platform may cover or crop, from the top, right, bottom and left
      cover: a banner across the top of a profile; its page already shows the name and logo
      flip: a profile photo sits at the lower left, so words go on the right
-     max: largest file the platform takes, in megabytes */
+     max: largest file the platform takes, in megabytes
+     swipe: how many pictures one post can hold, for carousels
+     scan: seen on a wall or on paper, where a phone can scan a QR code */
   const STORY = [270, 65, 670, 65];
   const SIZES = [
-    ['instagram-portrait', 'Instagram', 'Portrait post', 1080, 1350, { max: 8 }],
-    ['instagram-square', 'Instagram', 'Square post', 1080, 1080, { max: 8 }],
+    ['instagram-portrait', 'Instagram', 'Portrait post', 1080, 1350, { swipe: 20, max: 8 }],
+    ['instagram-square', 'Instagram', 'Square post', 1080, 1080, { swipe: 20, max: 8 }],
     [
       'instagram-tall',
       'Instagram',
       'Tall post',
       1080,
       1440,
-      { max: 8, note: 'Post this one from the Instagram app. Scheduling tools may stop at 4:5.' },
+      { swipe: 20, max: 8, note: 'Post this one from the Instagram app. Scheduling tools may stop at 4:5.' },
     ],
     ['instagram-story', 'Instagram', 'Story or Reel cover', 1080, 1920, { max: 8, safe: STORY }],
-    ['facebook-post', 'Facebook', 'Post', 1080, 1350, { max: 8 }],
+    ['facebook-post', 'Facebook', 'Post', 1080, 1350, { swipe: 10, max: 8 }],
     ['facebook-link', 'Facebook', 'Link preview', 1200, 630, { max: 8 }],
     ['facebook-story', 'Facebook', 'Story or Reel cover', 1080, 1920, { max: 8, safe: STORY }],
     ['facebook-event', 'Facebook', 'Event cover', 1920, 1005, { max: 8 }],
@@ -37,8 +39,8 @@ const Graphic = (() => {
         note: 'Phones crop the sides, and the profile photo covers part of the lower edge.',
       },
     ],
-    ['linkedin-post', 'LinkedIn', 'Post or link preview', 1200, 627, { max: 5 }],
-    ['linkedin-portrait', 'LinkedIn', 'Portrait post', 1080, 1350, { max: 5 }],
+    ['linkedin-post', 'LinkedIn', 'Post or link preview', 1200, 627, { swipe: 20, max: 5 }],
+    ['linkedin-portrait', 'LinkedIn', 'Portrait post', 1080, 1350, { swipe: 20, max: 5 }],
     [
       'linkedin-cover',
       'LinkedIn',
@@ -60,7 +62,7 @@ const Graphic = (() => {
       396,
       { max: 8, cover: 1, flip: 1, note: 'The profile photo covers the lower left.' },
     ],
-    ['x-post', 'X', 'Post', 1600, 900, { max: 5 }],
+    ['x-post', 'X', 'Post', 1600, 900, { swipe: 4, max: 5 }],
     [
       'x-header',
       'X',
@@ -75,8 +77,8 @@ const Graphic = (() => {
         note: 'The top and bottom can be cropped, and the profile photo covers the lower left.',
       },
     ],
-    ['threads-post', 'Threads', 'Post', 1080, 1350, { max: 8 }],
-    ['bluesky-post', 'Bluesky', 'Post', 1080, 1080, { max: 1 }],
+    ['threads-post', 'Threads', 'Post', 1080, 1350, { swipe: 20, max: 8 }],
+    ['bluesky-post', 'Bluesky', 'Post', 1080, 1080, { swipe: 4, max: 1 }],
     [
       'bluesky-banner',
       'Bluesky',
@@ -91,8 +93,15 @@ const Graphic = (() => {
         note: 'Phones crop the sides, and the profile photo covers the lower left.',
       },
     ],
-    ['pinterest-pin', 'Pinterest', 'Pin', 1000, 1500, { max: 20 }],
-    ['tiktok-photo', 'TikTok', 'Photo post or cover', 1080, 1920, { max: 20, safe: [270, 195, 670, 65] }],
+    ['pinterest-pin', 'Pinterest', 'Pin', 1000, 1500, { swipe: 5, max: 20 }],
+    [
+      'tiktok-photo',
+      'TikTok',
+      'Photo post or cover',
+      1080,
+      1920,
+      { swipe: 35, max: 20, safe: [270, 195, 670, 65] },
+    ],
     ['youtube-thumbnail', 'YouTube', 'Video thumbnail', 1280, 720, { max: 2 }],
     [
       'youtube-banner',
@@ -105,6 +114,19 @@ const Graphic = (() => {
         safe: [508, 507, 509, 507],
         cover: 1,
         note: 'Only the middle 1546 × 423 shows on every device.',
+      },
+    ],
+    ['lobby-screen', 'Print and screens', 'Lobby screen or slide', 1920, 1080, { max: 20, scan: 1 }],
+    [
+      'letter-flyer',
+      'Print and screens',
+      'Letter flyer',
+      2550,
+      3300,
+      {
+        max: 50,
+        scan: 1,
+        note: '8.5 × 11 inches at 300 dots per inch. Most printers leave a thin white edge.',
       },
     ],
   ].map(([id, platform, name, w, h, more]) => ({ id, platform, name, w, h, safe: [0, 0, 0, 0], ...more }));
@@ -154,7 +176,16 @@ const Graphic = (() => {
         : FIELDS[f];
   const FONTS = ['Public Sans', 'Source Serif 4', 'Nunito', 'Barlow Condensed'];
   const SCHEMES = { main: 'Main color', light: 'Light', accent: 'Second color', pop: 'Third color' };
-  const PATTERNS = { tiles: 'Tiles', waves: 'Waves', plain: 'Plain' };
+  const PATTERNS = {
+    tiles: 'Tiles',
+    waves: 'Waves',
+    dots: 'Dots',
+    rays: 'Rays',
+    stripes: 'Stripes',
+    plain: 'Plain',
+  };
+  const LAYOUTS = { first: 'Picture first', last: 'Picture last', card: 'Words on a card' };
+  const MOST_SLIDES = 10; // with the first one
   const MARKS = { number: 'Numbers', check: 'Check marks', dot: 'Dots' };
   const PALETTES = {
     Evergreen: ['#0c3a34', '#ffb8a0', '#f4e47c'],
@@ -232,6 +263,7 @@ const Graphic = (() => {
     d.scheme = pick(r.scheme, Object.keys(SCHEMES), 'main');
     d.pattern = pick(r.pattern, Object.keys(PATTERNS), 'tiles');
     d.align = pick(r.align, ['left', 'center'], 'left');
+    d.layout = pick(r.layout, Object.keys(LAYOUTS), 'first');
     d.pic = {
       type: pick(p.type, ['icon', 'photo', 'pattern', 'none'], 'icon'),
       icon: Object.hasOwn(ICONS, p.icon) ? p.icon : 'heart',
@@ -245,7 +277,76 @@ const Graphic = (() => {
       (Array.isArray(r.sizes) ? r.sizes : STARTERS).includes(id),
     );
     d.alt = str(r.alt, 1500);
+    d.partner = ident(r.partner);
+    d.partnerName = str(r.partnerName, 80);
+    d.qr = str(r.qr, 300);
+    // the slides after the first; an empty picture or background means the same as the first slide
+    d.slides = (Array.isArray(r.slides) ? r.slides : [])
+      .filter((x) => x && typeof x === 'object')
+      .slice(0, MOST_SLIDES - 1)
+      .map((x) => ({
+        headline: str(x.headline, LIMITS.headline),
+        body: str(x.body, LIMITS.body),
+        icon: x.icon === 'none' || Object.hasOwn(ICONS, x.icon) ? x.icon : '',
+        scheme: pick(x.scheme, Object.keys(SCHEMES), ''),
+        alt: str(x.alt, 1500),
+      }));
+    // words that are different at one size: { size: { field: words } }
+    d.over = {};
+    for (const z of SIZES) {
+      const o = r.over && typeof r.over === 'object' && Object.hasOwn(r.over, z.id) ? r.over[z.id] : null;
+      if (!o || typeof o !== 'object') continue;
+      d.over[z.id] = {};
+      for (const [f, max] of Object.entries(LIMITS))
+        if (typeof o[f] === 'string') d.over[z.id][f] = str(o[f], max);
+      if (Array.isArray(o.items)) d.over[z.id].items = o.items.map((i) => str(i, 160)).slice(0, 7);
+    }
     return d;
+  }
+  // How many slides a size shows, and what one slide of one size says
+  const slides = (d, z) => (z.swipe ? 1 + d.slides.length : 1);
+  function view(d, id = '', n = 0) {
+    if (!n) return { ...d, ...d.over[id] };
+    const x = d.slides[n - 1];
+    const pic = !x.icon
+      ? d.pic
+      : x.icon === 'none'
+        ? { ...d.pic, type: 'none' }
+        : { ...d.pic, type: 'icon', icon: x.icon };
+    return {
+      ...d,
+      kind: 'message',
+      kicker: '',
+      cta: '',
+      headline: x.headline,
+      body: x.body,
+      scheme: x.scheme || d.scheme,
+      pic,
+      alt: x.alt,
+    };
+  }
+  const qrText = (v) => {
+    const t = v.trim();
+    if (!t || /[[\]\s]/.test(t)) return '';
+    return encodeURI(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t).replace(/%25/g, '%');
+  };
+  function qrShape(text, x, y, size) {
+    const q = qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    const n = q.getModuleCount(), m = size / (n + 8); // prettier-ignore
+    const d = [];
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        let w = 0;
+        while (i + w < n && q.isDark(j, i + w)) w++;
+        if (w) d.push(`M${x + (i + 4) * m} ${y + (j + 4) * m}h${w * m}v${m * 1.02}h${-w * m}z`);
+        i += w;
+      }
+    return [
+      { t: 'rect', x, y, w: size, h: size, r: 0, fill: '#ffffff' },
+      { t: 'path', d, fill: '#000000', fine: 1 },
+    ];
   }
   function normalizeBrand(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
@@ -529,22 +630,13 @@ const Graphic = (() => {
     return y <= box.h ? { out, h: y, b, hs } : null;
   }
 
-  // The logo or name at the foot of the words
-  function footer(d, brand, c, box, min, images) {
+  // The foot of the words: logos or a name, the website or the slide number, and a QR code
+  function footer(d, brand, c, box, min, images, { n = 0, total = 1, scan = false } = {}) {
     const face = brand.font + ' 800', semi = brand.font + ' 600'; // prettier-ignore
-    const logo = brand.logo && images?.(brand.logo);
     const out = [];
-    let h = 0, x = box.x; // prettier-ignore
-    if (logo) {
-      const pad = brand.plate ? min * 0.4 : 0;
-      const k = Math.min((min * 2.3) / logo.h, (box.w * 0.55) / logo.w);
-      const [w, lh] = [logo.w * k, logo.h * k];
-      h = lh + pad * 2;
-      if (brand.plate)
-        out.push({ t: 'rect', x, y: 0, w: w + pad * 2, h, r: brand.round ? min * 0.3 : 0, fill: '#ffffff' });
-      out.push({ t: 'img', id: brand.logo, x: x + pad, y: pad, w, h: lh, iw: logo.w, ih: logo.h });
-      x += w + pad * 2 + min * 0.7;
-    }
+    const code = scan ? qrText(d.qr) : '';
+    const side = code ? min * 6.5 : 0;
+    const wide = box.w - (side ? side + min : 0);
     const line = (text, f, x, y) =>
       out.push({
         t: 'text',
@@ -558,31 +650,78 @@ const Graphic = (() => {
         mid: false,
         rtl: RTL.test(text),
       });
-    const left = box.x + box.w - x;
-    const texts = logo ? [brand.site] : [brand.name, brand.site];
-    const fits = texts.map((t, i) => t.trim() && width(t, i || logo ? semi : face) * min <= left);
-    if (logo) {
-      if (fits[0]) line(brand.site, semi, x, h / 2 + min * 0.35);
-    } else {
-      const shown = texts.filter((t, i) => fits[i]);
-      const total = shown.reduce(
-        (n, t, i) => n + width(t, texts.indexOf(t) ? semi : face) * min + (i ? min * 1.5 : 0),
-        0,
-      );
-      if (shown.length === 2 && total > left) {
-        line(shown[0], face, x, min);
-        line(shown[1], semi, x, min * 2.35);
-        h = min * 2.6;
-      } else if (shown.length) {
-        h = min * 1.25;
-        line(shown[0], fits[0] ? face : semi, x, min);
-        if (shown[1]) line(shown[1], semi, x + left - width(shown[1], semi) * min, min);
-      }
+    const wider = (text, f) => width(text, f) * min;
+    // the far side: "2 of 5" in a carousel
+    const count = total > 1 ? `${n + 1} of ${total}` : '';
+    const more = count && n + 1 < total;
+    const countW = count ? wider(count, face) + (more ? min * 1.1 : 0) : 0;
+    let room = wide - (countW ? countW + min : 0);
+    const marks = [brand.logo, d.partner]
+      .map((id, i) => [id, images?.(id), i ? true : brand.plate])
+      .filter((m) => m[0] && m[1]);
+    const own = brand.logo && images?.(brand.logo);
+    const name = own ? '' : brand.name.trim();
+    const site = count && !(n + 1 === total) ? '' : brand.site.trim();
+    let h = 0, x = box.x; // prettier-ignore
+    if (name && marks.length && wider(name, face) <= room) {
+      line(name, face, x, min);
+      h = min * 1.9;
     }
-    if (d.align === 'center' && out.length && !(out.length === 2 && !logo)) {
-      const end = Math.max(...out.map((s) => s.x + (s.t === 'text' ? width(s.text, s.face) * s.s : s.w)));
+    const top = h;
+    for (const [i, [id, im, plate]] of marks.entries()) {
+      const pad = plate ? min * 0.4 : 0;
+      const k = Math.min(
+        (min * 2.3) / im.h,
+        (room * (marks.length > 1 ? 0.45 : 0.6) - pad * 2 - min * 0.6) / im.w,
+      );
+      const [w, lh] = [im.w * k, im.h * k];
+      const ph = lh + pad * 2;
+      const y = top + Math.max(0, (min * 3.1 - ph) / 2);
+      if (plate)
+        out.push({ t: 'rect', x, y, w: w + pad * 2, h: ph, r: brand.round ? min * 0.3 : 0, fill: '#ffffff' });
+      out.push({ t: 'img', id, x: x + pad, y: y + pad, w, h: lh, iw: im.w, ih: im.h });
+      x += w + pad * 2 + min * 0.6;
+      h = top + min * 3.1;
+      if (i === marks.length - 1 && site && x + wider(site, semi) <= box.x + room)
+        line(site, semi, x, top + min * 1.9);
+    }
+    if (!marks.length) {
+      const fits = (t, f) => t && wider(t, f) <= room;
+      if (fits(name, face)) line(name, face, x, (h = min));
+      if (fits(site, semi)) {
+        const w = wider(site, semi);
+        if (!h) line(site, semi, x, (h = min));
+        else if (side || count || wider(name, face) + w + min * 1.5 > room)
+          line(site, semi, x, (h = min * 2.35));
+        else line(site, semi, x + room - w, min);
+      }
+      h += h ? min * 0.25 : 0;
+    }
+    // centered words get a centered foot, unless something sits at the far side
+    if (d.align === 'center' && out.length && !count && !side && !(out.length === 2 && !marks.length)) {
+      const end = Math.max(...out.map((s) => s.x + s.w));
       const shift = (box.w - (end - box.x)) / 2;
       out.forEach((s) => (s.x += shift));
+    }
+    if (count) {
+      const y = h ? h - (marks.length ? min * 1.2 : min * 0.25) : min;
+      h = h || min * 1.25;
+      line(count, face, box.x + wide - countW, y);
+      if (more) {
+        const ax = box.x + wide - min * 0.55;
+        out.push({
+          t: 'path',
+          d: [`M${ax} ${y - min * 0.68}l${min * 0.36} ${min * 0.34}l${-min * 0.36} ${min * 0.34}`],
+          line: min * 0.17,
+          fill: c.ink,
+        });
+      }
+    }
+    if (side) {
+      const drop = Math.max(0, side - h);
+      out.forEach((s) => (s.y += drop));
+      h = Math.max(h, side);
+      out.push(...qrShape(code, box.x + box.w - side, h - side, side));
     }
     return { out, h };
   }
@@ -606,10 +745,11 @@ const Graphic = (() => {
       };
     return { t: 'path', d: [`M${x} ${y}h${s}L${x} ${y + s}z`], fill };
   }
-  function picture(d, c, box, images, seed) {
+  // focus: the part of the box that words will not cover
+  function picture(d, c, box, images, seed, focus = box) {
     const out = [{ t: 'rect', x: box.x, y: box.y, w: box.w, h: box.h, r: 0, fill: c.base }];
     const photo = d.pic.type === 'photo' && images?.(d.pic.photo);
-    const thick = Math.min(box.w, box.h);
+    const thick = Math.min(focus.w, focus.h);
     if (photo) {
       const k = (Math.max(box.w / photo.w, box.h / photo.h) * d.pic.zoom) / 100;
       const [w, h] = [photo.w * k, photo.h * k];
@@ -628,10 +768,16 @@ const Graphic = (() => {
     }
     const roll = (n) => (seed = (seed * 48271) % 2147483647) % n;
     const s = thick / 2;
-    const cols = Math.ceil(box.w / s - 0.01), rows = Math.ceil(box.h / s - 0.01); // prettier-ignore
-    const x0 = box.x + (box.w - cols * s) / 2, y0 = box.y + (box.h - rows * s) / 2; // prettier-ignore
+    const mid = [focus.x + focus.w / 2, focus.y + focus.h / 2];
+    // the grid is centered on the part that shows, and covers the whole box
+    const grid = (from, to, at, fit) => {
+      if (focus === box) return [from + (to - from - Math.ceil(fit) * s) / 2, Math.ceil(fit)];
+      const before = Math.ceil((at - from) / s);
+      return [at - before * s, before + Math.ceil((to - at) / s)];
+    };
+    const [x0, cols] = grid(box.x, box.x + box.w, mid[0], box.w / s - 0.01);
+    const [y0, rows] = grid(box.y, box.y + box.h, mid[1], box.h / s - 0.01);
     const icon = d.pic.type !== 'pattern';
-    const mid = [box.x + box.w / 2, box.y + box.h / 2];
     if (d.pattern === 'tiles') {
       let n = roll(3);
       for (let j = 0; j < rows; j++)
@@ -665,6 +811,36 @@ const Graphic = (() => {
         });
       }
     }
+    if (d.pattern === 'dots') {
+      // dots that shrink toward one side
+      const gap = thick / 7;
+      const across = box.w >= box.h;
+      const far = across ? box.w : box.h;
+      for (let y = box.y + gap / 2, j = 0; y < box.y + box.h + gap / 2; y += gap, j++)
+        for (let x = box.x + (j % 2 ? gap : gap / 2); x < box.x + box.w + gap / 2; x += gap) {
+          const k = (across ? x - box.x : y - box.y) / far;
+          const q = gap * (0.44 - 0.32 * k);
+          out.push({ t: 'rect', x: x - q, y: y - q, w: q * 2, h: q * 2, r: q, fill: c.tiles[0] });
+        }
+    } else if (d.pattern === 'rays') {
+      const far = Math.hypot(box.w, box.h);
+      const at = (a) => `${mid[0] + Math.cos(a) * far} ${mid[1] + Math.sin(a) * far}`;
+      const turn = (Math.PI * 2) / 24;
+      for (let i = 0; i < 12; i++)
+        out.push({
+          t: 'path',
+          d: [`M${mid[0]} ${mid[1]}L${at((i * 2 - 0.5) * turn)}L${at((i * 2 + 0.5) * turn)}z`],
+          fill: c.tiles[0],
+        });
+    } else if (d.pattern === 'stripes') {
+      const w = thick / 6;
+      for (let x = box.x - box.h, i = 0; x < box.x + box.w; x += w * 2, i++)
+        out.push({
+          t: 'path',
+          d: [`M${x} ${box.y + box.h}h${w}l${box.h} ${-box.h}h${-w}z`],
+          fill: c.tiles[i % 2],
+        });
+    }
     if (icon) {
       const disc = d.pattern === 'plain' ? 0.44 : 0.43;
       const face = [c.pale, c.main].find((x) => contrast(x, c.base) >= 1.5) || c.pale;
@@ -690,8 +866,10 @@ const Graphic = (() => {
   }
 
   /* ---------- one graphic ---------- */
-  function scene(design, brandRaw, sizeId, images) {
-    const d = design, brand = brandRaw, z = typeof sizeId === 'string' ? size(sizeId) : sizeId; // prettier-ignore
+  function scene(design, brand, sizeId, images, n = 0) {
+    const z = typeof sizeId === 'string' ? size(sizeId) : sizeId;
+    const d = view(design, z.id, n);
+    const total = slides(design, z);
     const c = colors(brand, d.scheme);
     const [top, right, bottom, left] = z.safe;
     const S = { x: left, y: top, w: z.w - left - right, h: z.h - top - bottom };
@@ -699,7 +877,7 @@ const Graphic = (() => {
     const tall = ratio <= 0.6, side = ratio > 1.15, banner = !!z.cover; // prettier-ignore
     const pad = Math.round(Math.sqrt(S.w * S.h) * (banner ? 0.055 : side ? 0.05 : 0.062));
     // smallest words: about 11 pixels when a post fills a 390 pixel phone
-    const min = banner ? S.h * 0.085 : z.w * (side ? 0.0272 : 0.0285);
+    const min = banner ? S.h * 0.085 : z.w * (z.scan ? 0.022 : side ? 0.0272 : 0.0285);
     const shares = d.pic.type === 'none' || (d.pic.type === 'photo' && !images?.(d.pic.photo))
       ? [0]
       : banner ? [0.34, 0.27] : tall ? [0.42] : side ? [0.42, 0.36, 0.3, 0.24, 0.18] : [0.42, 0.36, 0.3, 0.24, 0.18]; // prettier-ignore
@@ -709,10 +887,14 @@ const Graphic = (() => {
     const shown = order.filter((f) => mine.has(f) && has(f));
     const off = Object.keys(FIELDS).filter((f) => !mine.has(f));
 
+    // the picture can go under the words, or behind them with the words on a card
+    const under = tall || (!side && d.layout === 'last');
+    const before = z.flip || (side && !banner && d.layout === 'last');
+    const card = d.layout === 'card' && !banner;
     const region = (share) => {
       const pic = !share ? null
-        : side ? (z.flip ? { x: 0, y: 0, w: S.x + S.w * share, h: z.h } : { x: S.x + S.w * (1 - share), y: 0, w: z.w - S.x - S.w * (1 - share), h: z.h })
-        : tall ? { x: 0, y: z.h * (1 - share), w: z.w, h: z.h * share }
+        : side ? (before ? { x: 0, y: 0, w: S.x + S.w * share, h: z.h } : { x: S.x + S.w * (1 - share), y: 0, w: z.w - S.x - S.w * (1 - share), h: z.h })
+        : under ? { x: 0, y: z.h * (1 - share), w: z.w, h: z.h * share }
         : { x: 0, y: 0, w: z.w, h: z.h * share }; // prettier-ignore
       if (pic) {
         const [r, b] = [Math.round(pic.x + pic.w), Math.round(pic.y + pic.h)];
@@ -721,35 +903,59 @@ const Graphic = (() => {
         pic.w = r - pic.x;
         pic.h = b - pic.y;
       }
-      const x0 = pic && side && z.flip ? pic.w : S.x;
-      const x1 = pic && side && !z.flip ? pic.x : S.x + S.w;
-      const y0 = pic && !side && !tall ? pic.h : S.y;
-      const y1 = pic && tall ? pic.y : S.y + S.h;
+      const x0 = pic && side && before ? pic.w : S.x;
+      const x1 = pic && side && !before ? pic.x : S.x + S.w;
+      const y0 = pic && !side && !under ? pic.h : S.y;
+      const y1 = pic && under ? pic.y : S.y + S.h;
+      if (pic && card) {
+        const [edge, inner] = [pad * 0.55, pad * 0.8];
+        const near = (safe) => (safe ? 0 : edge);
+        const px = x0 + near(x0 === left && left), py = y0 + near(y0 === top && top); // prettier-ignore
+        const panel = {
+          x: px,
+          y: py,
+          w: x1 - near(x1 === z.w - right && right) - px,
+          h: y1 - (tall ? 0 : edge) - py,
+        };
+        return {
+          pic,
+          panel,
+          box: { x: px + inner, y: py + inner, w: panel.w - inner * 2, h: panel.h - inner * 2 },
+        };
+      }
       // where a platform margin already leaves room, less is needed here
       const gapL = x0 === left && left ? (banner ? pad * 0.25 : 0) : pad;
       const gapR = x1 === z.w - right && right ? (banner ? pad * 0.25 : 0) : pad;
       const gapT = tall ? 0 : pad;
-      const gapB = tall && pic ? pad * 0.8 : tall ? 0 : pad;
+      const gapB = tall ? (pic ? pad * 0.8 : 0) : pad;
       return { pic, box: { x: x0 + gapL, y: y0 + gapT, w: x1 - x0 - gapL - gapR, h: y1 - y0 - gapT - gapB } };
     };
     // steps, alerts and events give up the picture before they give up any words
     if (!banner && shares[0] && ['list', 'alert', 'event'].includes(d.kind)) shares.push(0);
     const tries = shares.map((s) => {
       const r = region(s);
-      const foot = banner ? { out: [], h: 0 } : footer(d, brand, c, r.box, min, images);
+      const foot = banner
+        ? { out: [], h: 0 }
+        : footer(d, brand, c, r.box, min, images, { n, total, scan: z.scan });
       const room = { ...r.box, h: r.box.h - (foot.h ? foot.h + pad * 0.55 : 0) };
       return { ...r, foot, room };
     });
     // a big picture and big words both matter: give up a little of each, a step at a time
     const plans = tries
-      .flatMap((t, i) => [1.35, 1.2, 1.1, 1].map((k) => [t, k, (shares[0] - shares[i]) * 1.1 + (1.35 - k)]))
+      .flatMap((t, i) =>
+        (n ? [1.9, 1.7, 1.5, 1.35, 1.2, 1.1, 1] : [1.35, 1.2, 1.1, 1]).map((k) => [
+          t,
+          k,
+          (shares[0] - shares[i]) * 1.1 + (1.35 - k),
+        ]),
+      )
       .sort((a, b) => a[2] - b[2]);
     const goals = [false, true].flatMap((bare) =>
       (banner ? [2.2, 1.6, 1.25] : [2.5, 1.9, 1.3]).map((g) => [g, bare]),
     );
     const found = (() => {
-      for (let n = 0; n <= shown.length; n++) {
-        const skip = new Set([...off, ...shown.slice(0, n)]);
+      for (let lost = 0; lost <= shown.length; lost++) {
+        const skip = new Set([...off, ...shown.slice(0, lost)]);
         for (const [goal, bare] of goals)
           for (const [t, k] of plans) {
             if (bare !== (shares[0] > 0 && !t.pic)) continue;
@@ -761,9 +967,11 @@ const Graphic = (() => {
             );
             const b = min * k;
             const o = { lines: banner ? (goal < 1.5 ? 3 : 2) : side ? 4 : 5, wide: side, min };
+            // if the smallest headline does not fit, no larger one will
+            if (most < b * goal || !stack(d, brand, c, t.room, b, b * goal, skip, o)) continue;
             for (let hs = most; hs >= b * goal; hs *= 0.955) {
               const got = stack(d, brand, c, t.room, b, hs, skip, o);
-              if (got) return { ...t, ...got, dropped: shown.slice(0, n) };
+              if (got) return { ...t, ...got, dropped: shown.slice(0, lost) };
             }
           }
       }
@@ -777,18 +985,19 @@ const Graphic = (() => {
       return { ...tries[0], out: [], h: 0, dropped: shown, tight: true };
     })();
 
-    const { pic, box, room, foot } = found;
-    const y = room.y + (room.h - found.h) * (side || tall || !pic ? 0.5 : 0.4);
+    const { pic, panel, box, room, foot } = found;
+    const y = room.y + (room.h - found.h) * (side || tall || !pic || panel ? 0.5 : 0.4);
     const seed =
       7 + ([...d.pic.icon, ...d.kind, ...d.scheme].reduce((n, l) => n * 3 + l.charCodeAt(0), 1) % 9973);
     const back = [{ t: 'rect', x: 0, y: 0, w: z.w, h: z.h, r: 0, fill: c.bg }];
     const move = (list, dx, dy) =>
       list.map((s) => (s.t === 'path' ? { ...s, dx, dy } : { ...s, x: s.x + dx, y: s.y + dy }));
     return {
-      w: z.w, h: z.h, size: z, colors: c, dropped: found.dropped, tight: !!found.tight, smallest: min, pic, safe: S,
+      w: z.w, h: z.h, size: z, colors: c, dropped: found.dropped, tight: !!found.tight, smallest: min, pic, panel, safe: S, n, total,
       groups: [
         { out: back },
-        ...(pic ? [picture(d, c, pic, images, seed)] : []),
+        ...(pic ? [picture(d, panel ? { ...c, tiles: c.tiles.filter((t) => t !== c.bg) } : c, panel ? { x: 0, y: 0, w: z.w, h: z.h } : pic, images, seed, pic)] : []),
+        ...(panel ? [{ out: [{ t: 'rect', ...panel, r: brand.round ? pad * 0.5 : 0, fill: c.bg }] }] : []),
         { out: move(found.out, room.x, y) },
         { out: move(foot.out, 0, box.y + box.h - foot.h) },
       ],
@@ -810,7 +1019,9 @@ const Graphic = (() => {
       return `<rect x="${n1(s.x)}" y="${n1(s.y)}" width="${n1(s.w)}" height="${n1(s.h)}"${s.r ? ` rx="${n1(s.r)}"` : ''} fill="${s.fill}"${fld}/>`;
     if (s.t === 'path') {
       const go = s.dx || s.dy ? ` transform="translate(${n1(s.dx)} ${n1(s.dy)})"` : '';
-      const d = s.d.join('').replace(/-?\d+\.\d+(e-?\d+)?/g, (v) => n1(+v));
+      const d = s.d
+        .join('')
+        .replace(/-?\d+\.\d+(e-?\d+)?/g, (v) => (s.fine ? Math.round(+v * 100) / 100 : n1(+v)));
       return s.line
         ? `<path d="${d}" fill="none" stroke="${s.fill}" stroke-width="${n1(s.line)}" stroke-linecap="round" stroke-linejoin="round"${go}/>`
         : `<path d="${d}" fill="${s.fill}"${go}/>`;
@@ -897,30 +1108,67 @@ const Graphic = (() => {
       say('cta') && end(say('cta')),
       say('source') && end(say('source')),
       d.pic.type === 'photo' && d.pic.alt.trim() && end('Photo: ' + d.pic.alt),
-      brand.name.trim() && end('From ' + brand.name.trim()),
+      (brand.name.trim() || brand.partner) && end('From ' + [brand.name, brand.partner].map((t) => (t || '').trim()).filter(Boolean).join(' and ')),
     ]; // prettier-ignore
     return out.filter(Boolean).join(' ');
   }
-  const altText = (d, brand) => d.alt.trim() || describe(d, brand);
+  // The words for one slide of one size. A description that someone wrote is for the usual words.
+  function altText(d, brand, id = '', n = 0) {
+    const own = n ? d.slides[n - 1].alt : changed(d, id) ? '' : d.alt;
+    const v = view(d, id, n);
+    return (
+      own.trim() ||
+      describe(
+        n && v.pic === d.pic ? { ...v, pic: { ...v.pic, alt: '' } } : v,
+        n ? { ...brand, name: '' } : { ...brand, partner: d.partner && d.partnerName },
+      )
+    );
+  }
+  const changed = (d, id) => !!d.over[id] && Object.keys(d.over[id]).length > 0;
 
   function check(d, brand, images) {
     const f = KINDS[d.kind][2];
-    const texts = f.flatMap((k) => (k === 'items' ? d.items : [d[k]])).filter((t) => t.trim());
-    const all = texts.join(' ');
-    const count = all.split(/\s+/).filter(Boolean).length;
-    const scenes = d.sizes.map((id) => scene(d, brand, id, images));
-    const label = (s) => `${s.size.platform} ${s.size.name[0].toLowerCase()}${s.size.name.slice(1)}`;
+    const say = (x) => f.flatMap((k) => (k === 'items' ? x.items : [x[k]])).filter((t) => t.trim());
+    const texts = say(d);
+    const count = texts.join(' ').split(/\s+/).filter(Boolean).length;
+    const sizes = d.sizes.map(size);
+    const rest = d.slides.map((x) => [x.headline, x.body].filter((t) => t.trim()));
+    const every = [
+      ...texts,
+      ...rest.flat(),
+      ...d.sizes.filter((id) => changed(d, id)).flatMap((id) => say(view(d, id))),
+    ];
+    const scenes = sizes.flatMap((z) =>
+      Array.from({ length: slides(d, z) }, (_, n) => scene(d, brand, z, images, n)),
+    );
+    const label = (s) =>
+      `${s.size.platform} ${s.size.name[0].toLowerCase()}${s.size.name.slice(1)}${s.n ? `, slide ${s.n + 1},` : ''}`;
+    const few = (list) =>
+      list.slice(0, 4).join(', ') + (list.length > 4 ? ` and ${list.length - 4} more` : '');
     const short = scenes.filter((s) => s.tight);
     const cut = scenes.filter((s) => s.dropped.length && !s.tight);
-    const holes = [...new Set([all, brand.name, brand.site].join(' ').match(/\[[^\]]+\]/g) || [])];
-    const loud = texts.filter((t) => t.length > 12 && t === t.toUpperCase() && t !== t.toLowerCase());
+    const holes = [...new Set([...every, brand.name, brand.site, d.qr].join(' ').match(/\[[^\]]+\]/g) || [])];
+    const loud = every.filter((t) => t.length > 12 && t === t.toUpperCase() && t !== t.toLowerCase());
+    const long = rest
+      .map((t, i) => [i + 2, t.join(' ').split(/\s+/).length])
+      .filter((t) => t[1] > 40)
+      .map((t) => t[0]);
+    const blank = rest.map((t, i) => (t.length ? 0 : i + 2)).filter(Boolean);
+    const over = d.slides.length ? sizes.filter((z) => z.swipe && z.swipe < 1 + d.slides.length) : [];
     return [
       [!!d.headline.trim(), d.kind === 'quote' ? 'It has a quote' : 'It has a headline', 'Write the main message first.'],
-      [!holes.length, 'Every blank is filled in', `Replace ${holes.slice(0, 4).join(', ')}.`],
+      [!holes.length, 'Every blank is filled in', `Replace ${few(holes)}.`],
       [count <= 50, `It is short enough to read while scrolling (${count} word${count === 1 ? '' : 's'})`, `It has ${count} words. Aim for 50 or fewer, and put the rest in the post.`],
-      [!short.length, 'The words are large enough to read', `There are too many words for ${short.map(label).slice(0, 3).join(', ')}${short.length > 3 ? ` and ${short.length - 3} more` : ''}.`],
-      [!cut.length, 'Every size shows all the words', cut.slice(0, 6).map((s) => `${label(s)} leaves out ${s.dropped.map((k) => fieldName(d.kind, k).toLowerCase()).join(' and ')}`).join('; ') + (cut.length > 6 ? `; and ${cut.length - 6} more` : '') + '. Put that in the post, or use fewer words.'],
+      ...(d.slides.length ? [
+        [!blank.length, 'Every slide has words', `Slide ${blank.join(', ')} is empty.`],
+        [!long.length, 'Every slide is short', `Slide ${long.join(', ')} has more than 40 words.`],
+        [!over.length, 'Each platform takes this many slides', `There are ${1 + d.slides.length} slides, but ${over.map((z) => `${z.platform} takes ${z.swipe}`).join(' and ')}. Post the most important ones there.`],
+      ] : []),
+      [!short.length, 'The words are large enough to read', `There are too many words for ${few(short.map(label))}.`],
+      [!cut.length, 'Every size shows all the words', cut.slice(0, 6).map((s) => `${label(s)} leaves out ${s.dropped.map((k) => fieldName(s.n ? 'message' : d.kind, k).toLowerCase()).join(' and ')}`).join('; ') + (cut.length > 6 ? `; and ${cut.length - 6} more` : '') + '. Put that in the post, use fewer words, or change the words for that size.'],
       ...(d.pic.type === 'photo' ? [[!!d.pic.alt.trim(), 'The photo is described', 'Say what the photo shows, for people who can’t see it.']] : []),
+      ...(d.partner ? [[!!d.partnerName.trim(), 'The partner is named in the alt text', 'Type the partner’s name under Look.']] : []),
+      ...(d.qr.trim() ? [[!!qrText(d.qr) || holes.length > 0, 'The QR code has a link', 'The QR code link can’t have spaces.']] : []),
       ...(d.kind === 'number' ? [[!!d.source.trim(), 'The number has a source', 'Say where the number comes from.']] : []),
       [!loud.length, 'It avoids words in all capital letters', 'All capitals are harder to read.'],
       [!!(brand.logo || brand.name.trim()), 'It shows who it is from', 'Add your logo or name under Brand.'],
@@ -928,7 +1176,7 @@ const Graphic = (() => {
   }
 
   return {
-    SIZES, STARTERS, KINDS, LIMITS, FONTS, SCHEMES, PATTERNS, MARKS, PALETTES,
+    SIZES, STARTERS, KINDS, LIMITS, FONTS, SCHEMES, PATTERNS, LAYOUTS, MARKS, PALETTES, MOST_SLIDES, slides, view, changed, qrText,
     size, fieldName, normalize, normalizeBrand, colors, contrast, width, scene, svg, paint, describe, altText, check, esc, anchor,
   }; // prettier-ignore
 })();
