@@ -1,0 +1,36 @@
+{
+  "name": "social-canvas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Create branded social media graphics in standard platform dimensions",
+  "homepage": "https://jdc724.github.io/social-canvas/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jdc724/social-canvas.git"
+  },
+  "license": "(MIT AND CC-BY-4.0)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "assets": "node scripts/assets.mjs",
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/build.mjs --check && node scripts/validate.mjs",
+    "test": "node scripts/test.mjs",
+    "links": "node scripts/check-links.mjs",
+    "format": "prettier --write assets/js/app.js assets/js/connect.js assets/js/data.js assets/js/graphic.js assets/css/app.css assets/css/pages.css scripts"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "^6.0.3",
+    "@fontsource/nunito": "^6.0.2",
+    "@fontsource/public-sans": "^6.0.2",
+    "@fontsource/source-serif-4": "^6.0.3",
+    "@iconify-json/healthicons": "^1.2.19",
+    "axe-core": "^4.14.1",
+    "fontkit": "^3.1.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

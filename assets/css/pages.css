@@ -1,0 +1,162 @@
+/* generated template and guide pages; loads after app.css */
+.hero {
+  background: var(--stage);
+  color: #fff;
+  padding: 20px var(--side) 44px;
+  --acc: #fff;
+}
+.hero,
+.doc {
+  --side: max(16px, 4vw, (100% - 1000px) / 2);
+}
+.hero h1 {
+  font-size: clamp(32px, 5vw, 50px);
+  font-weight: 800;
+  margin-top: 18px;
+}
+.hero p {
+  font-size: 18px;
+  max-width: none;
+  margin-top: 14px;
+}
+.crumbs ol {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 15px;
+}
+.crumbs li + li::before {
+  content: '/';
+  margin-inline-end: 8px;
+}
+.crumbs a {
+  color: #fff;
+  display: inline-block;
+  padding: 6px 0;
+}
+.doc {
+  padding: 36px var(--side) 64px;
+}
+.doc > * + * {
+  margin-top: 18px;
+}
+.doc h2 {
+  font-size: 28px;
+  margin-top: 44px;
+}
+.doc h3 {
+  margin-top: 18px;
+}
+.doc .toc {
+  columns: 2 280px;
+  column-gap: 36px;
+}
+.doc .toc li {
+  break-inside: avoid;
+  padding: 6px 0;
+}
+.ticks {
+  list-style: disc;
+  padding-inline-start: 22px;
+}
+.ticks li {
+  padding: 3px 0;
+}
+.cards li {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.cards a {
+  font-weight: 700;
+  font-size: 18px;
+}
+.hero .cta {
+  color: #0c3a34;
+  margin-top: 20px;
+}
+.doc .guide > * + * {
+  margin-top: 12px;
+}
+.doc .guide > h2 {
+  font-size: 24px;
+  margin-top: 36px;
+}
+.doc p,
+.doc .ticks {
+  max-width: 72ch;
+}
+.figure {
+  margin: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: auto;
+}
+.figure svg {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+}
+.guide table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.guide th,
+.guide td {
+  padding: 8px 10px;
+  text-align: start;
+  vertical-align: top;
+  border: 1px solid var(--line);
+}
+.guide th {
+  background: var(--soft);
+}
+.guide td svg {
+  display: block;
+  width: 92px;
+  height: 46px;
+}
+.shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+.shots img {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.shots figure {
+  margin: 0;
+}
+.shots figcaption {
+  font-size: 15px;
+  color: var(--mut);
+  margin-top: 6px;
+}
+.scroll {
+  overflow-x: auto;
+}
+.data {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data th,
+.data td {
+  padding: 9px 12px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.data td:nth-child(2) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.says {
+  border-inline-start: 4px solid var(--acc);
+  padding-inline-start: 16px;
+}

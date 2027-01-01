@@ -1,0 +1,10 @@
+* text=auto eol=lf
+templates/*.html linguist-generated
+templates/*.svg linguist-generated
+sizes/*.html linguist-generated
+guide/*.html linguist-generated
+sitemap.xml linguist-generated
+assets/css/fonts.css linguist-generated
+assets/js/metrics.js linguist-generated
+assets/js/icons.js linguist-generated
+*.woff2 binary

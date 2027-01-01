@@ -1,0 +1,25 @@
+name: Suggest a template
+description: Add a graphic template, or correct its words or source
+labels: [content]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out client details, staff names and anything confidential. Issues may be public.
+  - type: input
+    id: template
+    attributes:
+      label: Which template is this about?
+      placeholder: Extreme heat alert
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change, and why?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Link to a source
+      description: Public agencies and professional associations are preferred.
