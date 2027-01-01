@@ -5,6 +5,8 @@
 
 Create branded social media graphics in standard platform dimensions, with templates for local health departments.
 
+![The start page. A message, a set of colors and a flu shot graphic that changes shape for each platform.](assets/img/screenshot-start.png)
+
 ![The editor. One flu shot graphic in a county's navy, teal and gold, shown in five sizes at once, with the brand settings beside it.](assets/img/screenshot-sizes.png)
 
 ## What it does
@@ -12,6 +14,7 @@ Create branded social media graphics in standard platform dimensions, with templ
 - **Fits every platform.** Write the message once. It is laid out again for each of 24 sizes, from Instagram posts to YouTube banners and letter flyers.
 - **Makes carousels.** Add up to 10 slides, or turn a list into slides with one button.
 - **Lets you adjust.** Use different words at one size, move the picture, or add a partner's logo or a QR code.
+- **Shows the real thing.** See a graphic on a phone before you post it, or shuffle its look until one fits.
 - **Keeps your brand.** Save a logo, three colors and a font, and every graphic uses them. Add a brand for each program.
 - **Stays easy to read.** Words never sit on a photo or under an app's buttons, and they switch between dark and white to suit each color.
 - **Starts from real messages.** 41 templates cover clinics, alerts, prevention, job openings and more.
@@ -21,6 +24,8 @@ Create branded social media graphics in standard platform dimensions, with templ
 | Icons, patterns and photos | Checks and downloads |
 | --- | --- |
 | ![The Look panel with background, picture and icon choices beside a portrait post](assets/img/screenshot-look.png) | ![The Download panel with a list of checks beside a story. The areas that the app covers are shaded.](assets/img/screenshot-download.png) |
+
+![A heat alert shown inside an app on a phone](assets/img/screenshot-phone.png)
 
 ![A stroke awareness carousel with five slides, and the form that edits each one](assets/img/screenshot-slides.png)
 
@@ -85,6 +90,7 @@ assets/js/zip.js       Puts the pictures in one file
 assets/js/metrics.js   Letter widths, so layout is the same everywhere
 assets/js/icons.js     Icons
 assets/js/qr.js        QR codes
+assets/js/motion.js    Movement between sizes and looks
 scripts/guide.mjs      Guide
 templates/, sizes/, guide/   Generated pages
 scripts/               Build, checks and tests

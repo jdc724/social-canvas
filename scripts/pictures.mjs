@@ -18,6 +18,10 @@ const shot = async (name) => {
 };
 const swap = (id, text) => page.fill(id, text);
 
+await page.goto(url);
+await page.click('#connect-close');
+await shot('screenshot-start');
+
 await page.goto(`${url}?use=vaccine-clinic`);
 await swap('#w-when', 'Saturday, October 4, 9 am to 1 pm');
 await swap('#w-where', 'Lincoln High School gym, 200 Main Street');
@@ -35,6 +39,10 @@ await page.click('#tab-out');
 await page.selectOption('#show', 'instagram-story');
 await page.click('#cover');
 await shot('screenshot-download');
+
+await page.goto(`${url}?use=extreme-heat`);
+await page.click('#phone');
+await shot('screenshot-phone');
 
 await page.goto(`${url}?use=stroke-signs`);
 await page.selectOption('#show', 'slides');

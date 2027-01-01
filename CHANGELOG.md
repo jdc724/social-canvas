@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 (2027-01-01)
+
+- A live demo on the start page: type a message, pick colors and see it at each shape
+- Words glide into place when the size, slide or look changes, unless the device asks for less motion
+- **On a phone** shows a graphic inside a made-up app
+- **Shuffle look** tries a new background, pattern and layout without losing any words
+- Templates are shown in six sets of colors
+
 ## 1.1.0 (2027-01-01)
 
 - Carousels of up to 10 slides, and a button that turns a list into slides

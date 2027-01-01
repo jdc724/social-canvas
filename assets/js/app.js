@@ -207,7 +207,10 @@
     covered = false,
     past = [],
     future = [],
-    last = { key: '', t: 0 };
+    last = { key: '', t: 0 },
+    phone = false, // the preview sits in a phone
+    glide = false; // move to the next preview instead of jumping
+  let before = new Map(); // what each preview showed last
   const TABS = ['words', 'look', 'brand', 'sizes', 'out'];
   const snap = () => JSON.stringify([d, b]);
   // Every edit goes through here, so every edit can be undone. Typing in one field counts as one edit.
@@ -219,6 +222,7 @@
     }
     last = { key, t: now };
     future = [];
+    if (!key) glide = true;
     edit();
     keep();
   }
@@ -241,6 +245,7 @@
     d = Graphic.normalize(x);
     b = Graphic.normalizeBrand(y);
     last = { key: '', t: 0 };
+    glide = true;
     keep();
     panel();
     say(word);
@@ -280,6 +285,7 @@
       $('show').dataset.made = options;
     }
     $('show').value = show;
+    const after = new Map();
     const at = canvas.scrollTop;
     const a = document.activeElement;
     const had = canvas.contains(a) && (a.dataset.size || a.dataset.slide);
@@ -293,6 +299,7 @@
           const sc = Graphic.scene(d, b, z, look);
           const k = Math.min(big / Math.sqrt(z.w * z.h), (big * 2) / z.w);
           const more = Graphic.slides(d, z);
+          after.set(z.id, { sc, k });
           return `<button type="button" data-size="${z.id}"${more > 1 ? ' class="deck"' : ''}>${Graphic.svg(sc, { images: look, over: veil(sc), attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" aria-hidden="true"` })}<b>${called(z)}</b>${times(z.w, z.h)}${more > 1 ? `, ${more} slides` : ''}<span class="vh">. Show it larger</span></button>`;
         })
         .join('')}</div>`;
@@ -301,15 +308,42 @@
       const big = canvas.clientWidth < 560 ? 150 : 250;
       canvas.innerHTML = `<div class="wall">${Array.from({ length: 1 + d.slides.length }, (_, n) => {
         const k = big / Math.sqrt(z.w * z.h);
-        return `<button type="button" data-slide="${n}">${Graphic.svg(Graphic.scene(d, b, z, look, n), { images: look, attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" aria-hidden="true"` })}<b>Slide ${n + 1}</b><span class="vh">. Show it larger</span></button>`;
+        const sc = Graphic.scene(d, b, z, look, n);
+        after.set(`slide ${n}`, { sc, k });
+        return `<button type="button" data-slide="${n}">${Graphic.svg(sc, { images: look, attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" aria-hidden="true"` })}<b>Slide ${n + 1}</b><span class="vh">. Show it larger</span></button>`;
       }).join('')}</div>`;
     } else {
       const z = one;
       const words = Graphic.altText(d, b, z.id, slide);
       const sc = Graphic.scene(d, b, z, look, slide);
-      const k = Math.min((canvas.clientWidth - 42) / z.w, (canvas.clientHeight - 42) / z.h, 1);
-      canvas.innerHTML = `<div class="alone">${Graphic.svg(sc, { images: look, over: veil(sc), attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" role="img" aria-label="${esc(words)}"` })}</div>`;
+      const held = phone && !z.scan ? phoneFor(z) : null;
+      const k = held
+        ? held.k
+        : Math.min((canvas.clientWidth - 42) / z.w, (canvas.clientHeight - 42) / z.h, 1);
+      after.set('one', { sc, k });
+      const made = Graphic.svg(sc, {
+        images: look,
+        over: veil(sc),
+        attrs: `width="${Math.round(z.w * k)}" height="${Math.round(z.h * k)}" role="img" aria-label="${esc(words)}"`,
+      });
+      canvas.innerHTML = `<div class="alone">${held ? held.wrap(made) : made}</div>`;
     }
+    if (glide && after.size < 9) {
+      const first = before.get('one') || before.get(show);
+      for (const [id, to] of after) {
+        const from = id === 'one' ? first : before.get(id);
+        const svg =
+          id === 'one'
+            ? canvas.querySelector('.alone svg')
+            : canvas.querySelector(
+                id.startsWith('slide ') ? `[data-slide="${id.slice(6)}"] svg` : `[data-size="${id}"] svg`,
+              );
+        if (from && (from.k !== to.k || JSON.stringify(from.sc) !== JSON.stringify(to.sc)))
+          Motion.play(svg, from, to, look);
+      }
+    }
+    glide = false;
+    before = after;
     canvas.scrollTop = at;
     if (had)
       canvas.querySelector(`[data-size="${had}"],[data-slide="${had}"]`)?.focus({ preventScroll: true });
@@ -323,20 +357,77 @@
       : show === 'slides'
         ? 'Choose a slide to see it larger.'
         : 'Choose a size to see it larger.';
+    $('phone').hidden = show === 'slides' || !!z?.scan;
+    $('phone').setAttribute('aria-pressed', phone && !!z);
     $('cover').hidden = show === 'slides' || !(z ? [z] : chosen).some((s) => s.safe.some(Boolean));
     $('cover').setAttribute('aria-pressed', covered);
   }
   $('show').addEventListener('change', (e) => {
     show = e.target.value;
+    glide = true;
     paintStage();
     if (tab === 'words') panel(); // words can be different at one size
   });
+  // A made-up app around the graphic, so people can judge it at the size others will see
+  function phoneFor(z) {
+    const W = Math.min(canvas.clientWidth - 42, 350, (Math.max(canvas.clientHeight, 420) - 42) / 1.98);
+    const logo = look(b.logo);
+    const name = b.name.trim() || 'Your organization';
+    const face = `<span class="face" style="background:${b.main};color:${Graphic.colors(b, 'main').ink}">${logo ? `<img src="${logo.url}" alt="">` : esc([...name][0].toUpperCase())}</span>`;
+    const full = z.h / z.w > 1.6;
+    const bars = '<i></i><i style="width:88%"></i><i style="width:54%"></i>';
+    const acts = '<svg viewBox="0 0 84 24" aria-hidden="true"><path d="M12 20S3 15 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 6-9 11-9 11zM33 5h18v11H41l-5 4v-4h-3zM63 12l17-8-7 17-3-6z"/></svg>';
+    const total = Graphic.slides(d, z);
+    const dots = total > 1 ? `<div class="dots">${Array.from({ length: total }, (_, n) => `<u${n === slide ? ' class="on"' : ''}></u>`).join('')}</div>` : '';
+    const wrap = (made) => {
+      const art = `<div class="art" role="presentation">${made}</div>`;
+      const who = `<div class="who">${face}<b>${esc(name)}</b></div>`;
+      const inside = full
+        ? `${art}<div class="over">${who}<div class="reply">Send a message</div></div>`
+        : z.cover
+          ? `${art}<div class="page">${face}<b>${esc(name)}</b><span>${esc(b.site)}</span><div class="bars">${bars}</div><div class="post"></div></div>`
+          : `${who}${art}${dots}<div class="acts">${acts}</div><div class="bars">${bars}</div>`;
+      return `<div class="phone${full ? ' full' : ''}" style="width:${W}px;height:${W * 1.98}px;font-size:${W / 23}px"><div class="screen">${inside}</div></div>`;
+    };
+    return { k: (W - 16) / z.w, wrap };
+  } // prettier-ignore
+  $('phone').addEventListener('click', () => {
+    if (show === 'all') {
+      const z = d.sizes.map(Graphic.size).find((s) => !s.scan);
+      if (!z) return;
+      show = z.id;
+      phone = true;
+      if (tab === 'words') panel();
+    } else phone = !phone;
+    glide = true;
+    paintStage();
+    say(phone ? 'Shown on a phone' : 'Shown on its own');
+  });
+  $('shuffle').addEventListener('click', () => {
+    const any = (o) => Object.keys(o)[Math.floor(Math.random() * Object.keys(o).length)];
+    const faults = (x) => Graphic.check(x, b, look).filter((c) => !c.ok).length;
+    const now = faults(d);
+    const was = JSON.stringify([d.scheme, d.pattern, d.layout]);
+    let next;
+    // never trade the words or their size for a new look
+    for (let i = 0; i < 12; i++) {
+      const x = { ...structuredClone(d), scheme: any(SCHEMES), pattern: any(PATTERNS), layout: any(LAYOUTS), align: Math.random() < 0.3 ? 'center' : 'left' };
+      if (JSON.stringify([x.scheme, x.pattern, x.layout]) === was || faults(x) > now) continue;
+      next = x;
+      break;
+    }
+    if (!next) return say('No other look fits these words');
+    change(() => (d = next));
+    if (tab === 'look') panel();
+    say(`${SCHEMES[d.scheme]}, ${PATTERNS[d.pattern].toLowerCase()}, ${LAYOUTS[d.layout].toLowerCase()}`);
+  }); // prettier-ignore
   const swipeSize = () =>
     d.sizes.map(Graphic.size).find((z) => z.swipe) || Graphic.size('instagram-portrait');
   const turn = (by) => {
     const n = slide + by;
     if (n < 0 || n >= Graphic.slides(d, Graphic.size(show))) return;
     slide = n;
+    glide = true;
     paintStage();
     say($('turn-n').textContent);
   };
@@ -358,6 +449,8 @@
         if (!d.sizes.includes(show))
           change(() => (d.sizes = SIZES.map((z) => z.id).filter((z) => z === show || d.sizes.includes(z))));
       } else show = one.dataset.size;
+      if (one.dataset.slide) before = new Map([['one', before.get(`slide ${slide}`)]]);
+      glide = true;
       paintStage();
       if (tab === 'words') panel();
       $('show').focus();
@@ -917,6 +1010,7 @@ ${d.slides.map((x, i) => field(`x-alt-${i + 1}`, `Slide ${i + 2}`, Graphic.altTe
     tab = 'words';
     show = 'all';
     slide = 0;
+    before = new Map();
     save();
   }
   function create(raw) {
@@ -961,6 +1055,124 @@ ${d.slides.map((x, i) => field(`x-alt-${i + 1}`, `Slide ${i + 2}`, Graphic.altTe
       attrs: `width="${px}" height="${Math.round((px * z.h) / z.w)}" aria-hidden="true"`,
     });
   };
+  /* ---------- the live demo on the start page ---------- */
+  const FIRST_WORDS = TEMPLATES[0].design.headline;
+  const SHAPES = [['instagram-portrait', 'Post'], ['facebook-link', 'Link preview'], ['instagram-story', 'Story'], ['linkedin-cover', 'Page cover'], ['letter-flyer', 'Flyer']]; // prettier-ignore
+  // the picture follows the words
+  const TOPICS = [
+    [/\b(?:vaccin|shot|immuni|flu\b|measles|mmr|booster)/i, 'syringe-vaccine'], [/\b(?:wash|hygiene|hands)/i, 'wash-hands'], [/\b(?:mask|smoke|smoky|air quality)/i, 'ppe-face-mask'],
+    [/\b(?:heat|hot\b|fever|cool)/i, 'high-temp'], [/\b(?:quit|tobacco|vap|smok|cigar)/i, 'smoking-cessation'], [/\b(?:blood pressure|hypertension)/i, 'blood-pressure'],
+    [/\b(?:diabet|sugar)/i, 'diabetes-measure'], [/\b(?:blood|naloxone|narcan|overdose)/i, 'drop-medicine'], [/\b(?:mental|988|stress|suicid|anxi)/i, 'mental-health'],
+    [/\b(?:dent|teeth|tooth|smile)/i, 'tooth'], [/\b(?:pregnan|prenatal)/i, 'pregnant'], [/\b(?:baby|babies|infant|newborn|breastfe)/i, 'baby-0306m'], [/\b(?:senior|older|elder)/i, 'elderly'], [/\b(?:mosquito|west nile|dengue|bug)/i, 'animal-mosquitos'],
+    [/\b(?:ticks?\b|lyme)/i, 'animal-tick'], [/\b(?:rabies|bats?\b)/i, 'animal-bat'], [/\b(?:swim|beach|lake|pool|drown)/i, 'swim'], [/\b(?:water|boil)/i, 'running-water'],
+    [/\b(?:food|cook|meal|recall|restaurant)/i, 'hot-meal'], [/\b(?:eat|nutrition|fruit|vegetable)/i, 'vegetables'], [/\b(?:walk|exercise|active|fitness)/i, 'walking'], [/\b(?:bike|bicycl|helmet)/i, 'bike'],
+    [/\b(?:medicine|pill|drug|prescription)/i, 'medicine-bottle'], [/\b(?:test|screen|lab\b|sti\b|hiv)/i, 'test-tubes'], [/\b(?:heart|cardi|cpr)/i, 'heart'], [/\b(?:lung|asthma|breath|tb\b|tubercul)/i, 'lungs'],
+    [/\b(?:stroke|brain)/i, 'neurology'], [/\b(?:emergency|storm|outage|tornado|hurricane|flood)/i, 'accident-and-emergency'], [/\b(?:survey|data|report)/i, 'chart-bar'],
+    [/\b(?:meeting|board|forum|town hall)/i, 'community-meeting'], [/\b(?:job|hiring|career|nurse)/i, 'nurse'], [/\b(?:call|phone|hotline)/i, 'phone'], [/\b(?:home|radon|lead\b|housing)/i, 'home'], [/\b(?:clinic|visit|checkup|doctor)/i, 'stethoscope'],
+    [/\b(?:child|kid|school|famil|parent|wic\b)/i, 'child-care'],
+  ]; // prettier-ignore
+  const iconFor = (text) => TOPICS.find(([re]) => re.test(text))?.[1] || 'megaphone';
+  const demo = { set: 'Evergreen', scheme: 'accent', size: SHAPES[0][0], last: null };
+  const demoBrand = () =>
+    store.brands.length
+      ? usual().b
+      : Graphic.normalizeBrand({
+          name: 'Your Health Department',
+          site: 'yourcounty.gov',
+          ...Object.fromEntries(['main', 'accent', 'pop'].map((k, i) => [k, PALETTES[demo.set][i]])),
+        });
+  function demoDesign(filled = true) {
+    const words = $('t-words').value.trim() || FIRST_WORDS;
+    const x = Graphic.normalize(structuredClone(TEMPLATES[0].design));
+    x.scheme = demo.scheme;
+    if (words !== FIRST_WORDS) {
+      Object.assign(x, { headline: words, kicker: '', body: '', cta: '[yourcounty.gov]' });
+      x.pic.icon = iconFor(words);
+    }
+    if (filled) for (const k of ['when', 'where', 'cta']) x[k] = x[k].replace(/[[\]]/g, '');
+    return x;
+  }
+  function paintDemo(move = false) {
+    const box = $('sample');
+    if (!box.clientWidth) return;
+    const brand = demoBrand();
+    const x = demoDesign();
+    const sc = Graphic.scene(x, brand, demo.size, look);
+    const k = Math.min(box.clientWidth / sc.w, box.clientHeight / sc.h);
+    box.innerHTML = Graphic.svg(sc, {
+      images: look,
+      attrs: `width="${Math.round(sc.w * k)}" height="${Math.round(sc.h * k)}" role="img" aria-label="Example. ${esc(Graphic.altText(x, brand, demo.size))}"`,
+    });
+    // the page takes on the main color when white words are easy to read on it
+    $('try').style.setProperty('--stage', Graphic.contrast(brand.main, '#ffffff') >= 5 ? brand.main : '#0c3a34');
+    const now = { sc, k };
+    if (demo.last && (move || demo.icon !== x.pic.icon)) Motion.play(box.firstElementChild, demo.last, now, look, 800);
+    demo.last = now;
+    demo.icon = x.pic.icon;
+  } // prettier-ignore
+  function tryPage() {
+    const own = store.brands.length > 0;
+    const c = (k) => Graphic.colors(demoBrand(), k).bg;
+    $('t-colors').innerHTML = own
+      ? choice('t-scheme', 'Your colors', Object.entries(SCHEMES).map(([k, n]) => [k, `<i style="background:${c(k)}"></i>${n}`]), demo.scheme, 'inks')
+      : choice('t-set', 'Colors', Object.entries(PALETTES).map(([n, l]) => [n, `${l.map((x) => `<i style="background:${x}"></i>`).join('')}<em>${n}</em>`]), demo.set, 'inks'); // prettier-ignore
+    $('t-shapes').innerHTML = choice('t-size', 'See it as a', SHAPES.map(([id, n]) => {
+      const z = Graphic.size(id);
+      const k = 26 / Math.sqrt(z.w * z.h);
+      return [id, `<s style="width:${Math.min(56, z.w * k)}px;height:${Math.max(10, z.h * k)}px"></s>${n}`];
+    }), demo.size, 'shapes'); // prettier-ignore
+    const latest = [...store.items].sort((x, y) => y.t - x.t)[0];
+    $('t-last').hidden = !latest;
+    if (latest) {
+      $('t-last').textContent = `Open ${nameOf(latest.d)}`;
+      $('t-last').dataset.open = latest.id;
+    }
+    demo.last = null;
+    paintDemo();
+  }
+  // One short tour of the shapes for a first visit. It stops by itself, or as soon as anything is used.
+  let tour = [];
+  const stopTour = () => tour.splice(0).forEach(clearTimeout);
+  const setShape = (id) => {
+    demo.size = id;
+    document.querySelector(`[name=t-size][value=${id}]`).checked = true;
+    paintDemo(true);
+  };
+  function startTour() {
+    if (Motion.still.matches || store.items.length) return;
+    tour = ['facebook-link', 'instagram-story', 'instagram-portrait'].map((id, i) =>
+      setTimeout(() => $('v-start').hidden || setShape(id), 900 + i * 1400),
+    );
+  }
+  for (const on of ['pointerdown', 'keydown', 'focusin']) $('try').addEventListener(on, stopTour);
+  $('t-words').addEventListener('input', () => paintDemo());
+  $('t-words').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    $('t-make').click();
+  });
+  $('try').addEventListener('change', (e) => {
+    const { name, value } = e.target;
+    if (name === 't-size') demo.size = value;
+    else if (name === 't-set') demo.set = value;
+    else if (name === 't-scheme') demo.scheme = value;
+    else return;
+    paintDemo(true);
+  });
+  $('t-make').addEventListener('click', () => {
+    if (!store.brands.length) firstBrand(demoBrand());
+    create(demoDesign(false));
+    go('#edit', 'w-headline');
+  });
+  $('t-last').addEventListener('click', (e) => {
+    open(e.currentTarget.dataset.open);
+    go('#edit');
+  });
+  function firstBrand({ main, accent, pop }) {
+    store.brands.push({ id: uid(), b: Graphic.normalizeBrand({ main, accent, pop }) });
+  }
+  addEventListener('resize', () => $('v-start').hidden || paintDemo());
+
   function startPage() {
     const list = [...store.items].sort((x, y) => y.t - x.t);
     $('mine').hidden = !list.length;
@@ -971,12 +1183,7 @@ ${d.slides.map((x, i) => field(`x-alt-${i + 1}`, `Slide ${i + 2}`, Graphic.altTe
       })
       .join('');
     const own = store.brands.length ? usual().b : null;
-    const brand = own || Graphic.normalizeBrand({ name: 'Your Health Department', site: 'yourcounty.gov' });
-    const x = Graphic.normalize(TEMPLATES[0].design);
-    x.scheme = 'accent';
-    for (const k of ['when', 'where', 'cta']) x[k] = x[k].replace(/[[\]]/g, '');
-    $('sample').innerHTML =
-      `<div>${thumb(x, brand, 'instagram-portrait', 300)}</div><div>${thumb(x, brand, 'facebook-link', 300)}${thumb(x, brand, 'instagram-square', 300)}</div><div>${thumb(x, brand, 'instagram-story', 170)}</div><div>${thumb(x, brand, 'linkedin-cover', 600)}</div>`;
+    tryPage();
     // once there is a brand, show the templates in it
     if (own)
       for (const img of document.querySelectorAll('.thumbs img')) {
@@ -1117,10 +1324,12 @@ ${d.slides.map((x, i) => field(`x-alt-${i + 1}`, `Slide ${i + 2}`, Graphic.altTe
     const use = new URLSearchParams(location.search).get('use');
     const t = TEMPLATES.find((x) => x.slug === use);
     if (t) {
+      if (!store.brands.length) firstBrand(sampleColors(t)); // keep the colors the template was shown in
       create({ ...t.design, title: t.name });
       history.replaceState(null, '', location.pathname + '#edit');
     } else if (location.search) history.replaceState(null, '', location.pathname + location.hash);
     route(true);
+    if (!$('v-start').hidden) startTour();
     document.body.dataset.ready = '1';
   });
 }

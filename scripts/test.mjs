@@ -164,6 +164,7 @@ try {
   await page.keyboard.press('End');
   assert.equal((await saved(page)).pic.x, 100);
   await page.selectOption('#show', 'instagram-square');
+  await page.waitForTimeout(200); // the focus key's redraw
   const photo = await page.locator('#canvas [data-photo]').boundingBox();
   const stage = await page.locator('#canvas svg').boundingBox();
   await page.mouse.move(stage.x + stage.width / 2, stage.y + 20);
@@ -428,6 +429,70 @@ try {
   await fresh.locator('[data-drop]').first().click();
   await fresh.click('#ask-yes');
   assert.equal(await fresh.locator('#mine-list li').count(), 3);
+
+  /* ---------- the live demo ---------- */
+  const demo = await open({ viewport: { width: 1400, height: 900 } });
+  await visit(demo, '');
+  for (const [words, icon] of [
+    ['Protect your family from ticks', 'animal-tick'],
+    ['School starts Monday', 'child-care'],
+    ['Treatment works', 'megaphone'],
+    ['Get tested for HIV', 'test-tubes'],
+  ]) {
+    await demo.fill('#t-words', words);
+    const path = await demo.evaluate((id) => ICONS[id][2], icon);
+    assert.ok(await demo.locator(`#sample path[d="${path}"]`).count(), `${words}: ${icon}`);
+  }
+  const shown = () => demo.locator('#sample svg').first();
+  await demo.fill('#t-words', 'Free lead testing for children');
+  assert.match(await shown().getAttribute('aria-label'), /Free lead testing for children/);
+  await demo.check('[name=t-set][value=Plum]', { force: true });
+  await demo.check('[name=t-size][value=instagram-story]', { force: true });
+  assert.equal(await shown().getAttribute('viewBox'), '0 0 1080 1920');
+  await demo.press('#t-words', 'Enter');
+  await demo.waitForSelector('#w-headline');
+  assert.equal(await focused(demo), 'w-headline');
+  assert.equal((await saved(demo)).headline, 'Free lead testing for children');
+  assert.equal((await saved(demo)).pic.icon, 'test-tubes', 'the picture follows the words');
+  assert.equal((await brand(demo)).main, Graphic.PALETTES.Plum[0], 'the colors become the brand');
+
+  /* ---------- shuffle and the phone ---------- */
+  const looks = async () => JSON.stringify(await saved(demo));
+  const first = await looks();
+  await demo.click('#shuffle');
+  assert.notEqual(await looks(), first);
+  assert.equal((await saved(demo)).headline, 'Free lead testing for children');
+  await demo.click('#undo');
+  assert.equal(await looks(), first, 'a shuffle can be undone');
+  await demo.click('#phone');
+  await demo.waitForSelector('#canvas .phone svg[role=img]');
+  assert.equal(await demo.getAttribute('#phone', 'aria-pressed'), 'true');
+  await audit(demo, 'phone, with the pointer on its button');
+  await demo.click('#canvas [data-f=headline]');
+  assert.equal(await focused(demo), 'w-headline', 'words on the phone lead to their field');
+  await demo.selectOption('#show', 'instagram-story');
+  await demo.waitForSelector('.phone.full');
+  await audit(demo, 'story on a phone');
+  assert.equal(await demo.locator('.glide').count(), 0, 'nothing moves when less motion is asked for');
+  await visit(demo, '');
+  await demo.click('#t-last');
+  await demo.waitForSelector('#w-headline');
+
+  /* ---------- movement ---------- */
+  const lively = await open({ viewport: { width: 1400, height: 900 }, reducedMotion: 'no-preference' });
+  await visit(lively, '');
+  await lively.waitForSelector('.glide', { state: 'attached' });
+  await lively.waitForTimeout(4700);
+  assert.equal(await lively.locator('.glide').count(), 0, 'the tour stops within five seconds');
+  assert.equal(await lively.isChecked('[name=t-size][value=instagram-portrait]'), true);
+  await lively.click('#t-make');
+  await lively.waitForSelector('#w-headline');
+  await lively.click('#phone');
+  await lively.waitForSelector('.glide', { state: 'attached' });
+  await lively.click('#shuffle');
+  await lively.waitForTimeout(1200);
+  assert.equal(await lively.locator('.glide').count(), 0);
+  assert.equal(await lively.evaluate("getComputedStyle(document.querySelector('.art svg')).opacity"), '1');
 
   /* ---------- accessibility ---------- */
   const pages = [

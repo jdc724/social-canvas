@@ -967,3 +967,11 @@ const TEMPLATES = [
     },
   },
 ];
+
+// Until a department sets its colors, each template shows in one of the ready-made sets
+const sampleColors = (t) => {
+  const near = TEMPLATES.filter((x) => x.group === t.group).indexOf(t);
+  const sets = Object.values(Graphic.PALETTES);
+  const [main, accent, pop] = sets[(near + Object.keys(GROUPS).indexOf(t.group) * 2) % sets.length];
+  return { main, accent, pop };
+};

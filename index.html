@@ -35,13 +35,20 @@
 </header>
 <main id="main" tabindex="-1">
 <section id="v-start" aria-labelledby="h-start">
-<div class="split">
-<div class="stage">
-<h1 id="h-start" tabindex="-1">Write it once. Post it everywhere.</h1>
-<p class="lead">Add your colors, logo and message. Social Canvas fits them to the size each platform uses.</p>
-<div id="sample" aria-hidden="true"></div>
+<div class="try" id="try">
+<div class="ask">
+<h1 id="h-start" tabindex="-1"><span>Write it once.</span> <span>Post it everywhere.</span></h1>
+<p class="lead">Type your message, pick your colors and watch it fit every platform.</p>
+<div class="f"><label for="t-words">Your message</label><textarea id="t-words" rows="1" maxlength="90" spellcheck="true" dir="auto">Get your flu shot before the holidays</textarea></div>
+<div id="t-colors"></div>
+<div class="row"><button type="button" class="go" id="t-make">Make this graphic</button><button type="button" id="t-last" hidden></button></div>
 </div>
-<div class="panel">
+<div class="see">
+<div id="sample"></div>
+<div id="t-shapes"></div>
+</div>
+</div>
+<div class="panel home">
 <section id="mine" aria-labelledby="h-mine" hidden><h2 id="h-mine" tabindex="-1">Your graphics</h2><ul class="rows" id="mine-list"></ul></section>
 <section aria-labelledby="h-new"><h2 id="h-new">Start a new graphic</h2>
 <div class="pickers" id="kinds"></div></section>
@@ -112,7 +119,6 @@
 <div class="row"><button type="button" id="backup-all">Download backup</button><button type="button" id="restore">Open a backup</button><input type="file" id="restore-file" accept=".json,application/json" aria-label="Choose a backup file" hidden></div>
 <p id="restore-msg" role="status"></p></section>
 </div>
-</div>
 </section>
 <section id="v-edit" aria-labelledby="h-edit" hidden>
 <div class="studio">
@@ -122,6 +128,8 @@
 <button type="button" id="undo"><span class="vh">Undo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
 <button type="button" id="redo"><span class="vh">Redo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
 <label class="vh" for="show">Show in the preview</label><select id="show"></select>
+<button type="button" id="shuffle">Shuffle look</button>
+<button type="button" id="phone" aria-pressed="false">On a phone</button>
 <button type="button" id="cover" aria-pressed="false">Covered areas</button>
 </div></div>
 <div id="canvas" role="region" aria-label="Preview" tabindex="0"></div>
@@ -169,6 +177,7 @@
 <script src="assets/js/metrics.js"></script>
 <script src="assets/js/graphic.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/motion.js"></script>
 <script src="assets/js/zip.js"></script>
 <script src="assets/js/app.js"></script>
 </body>

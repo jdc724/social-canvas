@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Graphic, GROUPS, LINKS, SAMPLE, TEMPLATES } from './content.mjs';
+import { Graphic, GROUPS, LINKS, SAMPLE, sampleFor, TEMPLATES } from './content.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const errors = [];
@@ -79,7 +79,7 @@ for (const t of TEMPLATES) {
   need(!t.design.pic.icon || d.pic.icon === t.design.pic.icon, `${t.slug}: unknown icon`);
   for (const [k, v] of Object.entries(t.design))
     if (typeof v === 'string') need(d[k] === v, `${t.slug}: ${k} is not allowed or is too long`);
-  for (const c of Graphic.check(d, SAMPLE, pictures))
+  for (const c of Graphic.check(d, sampleFor(t), pictures))
     need(c.ok || /^Replace \[/.test(c.fail), `${t.slug}: ${c.fail}`);
   for (const style of styles)
     for (const font of Object.keys(style).length ? [Graphic.FONTS[0]] : Graphic.FONTS)
@@ -88,7 +88,7 @@ for (const t of TEMPLATES) {
           drawn++;
           const x = Graphic.normalize({ ...t.design, ...style });
           for (let n = 0; n < Graphic.slides(x, Graphic.size(id)); n++)
-            for (const p of problems(x, { ...SAMPLE, font, logo }, id, n))
+            for (const p of problems(x, { ...sampleFor(t), font, logo }, id, n))
               errors.push(`${t.slug} ${id} slide ${n + 1} ${font} ${JSON.stringify(style)}: ${p}`);
         }
 }

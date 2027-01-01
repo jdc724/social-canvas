@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { Graphic, SAMPLE, TEMPLATES, LINKS, GROUPS } from './content.mjs';
+import { Graphic, SAMPLE, sampleFor, TEMPLATES, LINKS, GROUPS } from './content.mjs';
 import { GUIDE } from './guide.mjs';
 import { outliner } from './outline.mjs';
 
@@ -192,7 +192,7 @@ for (const t of TEMPLATES) {
   for (const f of files)
     out.set(
       `templates/${file(f)}`,
-      Graphic.svg(Graphic.scene(d, SAMPLE, f[0], null, f[1]), { outline: outliner() }) + '\n',
+      Graphic.svg(Graphic.scene(d, sampleFor(t), f[0], null, f[1]), { outline: outliner() }) + '\n',
     );
   const links = (t.links ?? []).map((id) => LINKS[id]);
   out.set(

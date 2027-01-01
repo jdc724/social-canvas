@@ -1177,6 +1177,6 @@ const Graphic = (() => {
 
   return {
     SIZES, STARTERS, KINDS, LIMITS, FONTS, SCHEMES, PATTERNS, LAYOUTS, MARKS, PALETTES, MOST_SLIDES, slides, view, changed, qrText,
-    size, fieldName, normalize, normalizeBrand, colors, contrast, width, scene, svg, paint, describe, altText, check, esc, anchor,
+    size, fieldName, normalize, normalizeBrand, colors, contrast, width, scene, shape, svg, paint, describe, altText, check, esc, anchor,
   }; // prettier-ignore
 })();
